@@ -11,6 +11,7 @@ from typing import Annotated
 from fastapi import Cookie, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.auth.permissions import PERMISSIONS, has_permission
 from app.auth.sessions import COOKIE_NAME, lookup_session
 from app.db.base import get_db
 from app.models import User
@@ -39,13 +40,19 @@ def current_user(
     return user
 
 
-def require_role(*roles: str) -> Callable[..., User]:
-    """Dependency factory: allow only the given roles (on top of `current_user`)."""
+def require_permission(action: str) -> Callable[..., User]:
+    """Dependency factory: allow only roles granted `action` (on top of `current_user`).
+
+    An action missing from the map fails here, at definition time, so a typo
+    cannot silently lock a route.
+    """
+    if action not in PERMISSIONS:
+        raise ValueError(f"Unknown permission: {action}")
 
     def dependency(
         user: Annotated[User, Depends(current_user)],
     ) -> User:
-        if user.role not in roles:
+        if not has_permission(user.role, action):
             raise HTTPException(status_code=403, detail="Insufficient permissions")
         return user
 

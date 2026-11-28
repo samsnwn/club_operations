@@ -13,16 +13,17 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
-from app.auth.dependencies import require_role
+from app.auth.dependencies import require_permission
 from app.core.config import get_settings
 from app.models import User
 
 router = APIRouter(prefix="/invoices", tags=["invoices"])
 log = logging.getLogger(__name__)
 
-# Invoice review is an owner/admin capability. Staff accounts can sign in and
-# manage their own password, but have no access to invoice data.
-InvoiceReviewer = Annotated[User, Depends(require_role("owner", "admin"))]
+# Invoice review is the `invoices.review` permission (owner/admin). Staff
+# accounts can sign in and manage their own password, but have no access to
+# invoice data.
+InvoiceReviewer = Annotated[User, Depends(require_permission("invoices.review"))]
 
 
 def _service_headers(reviewer: str) -> dict[str, str]:

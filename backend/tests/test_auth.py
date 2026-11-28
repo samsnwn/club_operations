@@ -13,6 +13,13 @@ from app.auth.sessions import create_session, hash_token
 from app.models import AuthSession, User
 
 PASSWORD = "correct horse battery"
+ALL_PERMISSIONS = [
+    "events.edit",
+    "events.view",
+    "events.view_drafts",
+    "invoices.review",
+    "staff.manage",
+]
 
 
 @pytest.fixture(name="auth")
@@ -62,12 +69,32 @@ def test_login_sets_http_only_cookie_and_me(auth) -> None:
         "username": "owner",
         "role": "owner",
         "must_change_password": False,
+        "permissions": ALL_PERMISSIONS,
     }
     cookie = response.headers["set-cookie"].lower()
     assert "bv_session=" in cookie
     assert "httponly" in cookie
     assert "samesite=lax" in cookie
     assert client.get("/api/v1/auth/me").json()["username"] == "owner"
+
+
+@pytest.mark.parametrize(
+    ("role", "permissions"),
+    [
+        ("owner", ALL_PERMISSIONS),
+        ("admin", ALL_PERMISSIONS),
+        ("staff", ["events.view"]),
+    ],
+)
+def test_me_lists_role_permissions(auth, role: str, permissions: list[str]) -> None:
+    client, factory = auth
+    _add_user(factory, username=role, role=role)
+    assert _login(client, username=role).json()["permissions"] == permissions
+
+    response = client.get("/api/v1/auth/me")
+
+    assert response.status_code == 200
+    assert response.json()["permissions"] == permissions
 
 
 @pytest.mark.parametrize("password", ["wrong password", "correct horse batterY"])
