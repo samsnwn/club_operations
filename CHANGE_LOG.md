@@ -7,6 +7,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 ## [2026-11-28]
 
 ### Added
+- Events screens (frontend for the events API). `/events` shows the upcoming
+  list (cards in start order with date, time range, name and status badge;
+  cancelled cards muted) or, with `?view=month&month=YYYY-MM`, a hand-built
+  Monday-first month grid with previous/Today/next; both views and the month
+  live in the URL. `/events/$eventId` shows the filled fields only, promoter
+  email/phone as `mailto:`/`tel:` links, the next-day end, and a one-time
+  overlap warning passed in router state after a save. `/events/new` and
+  `/events/$eventId/edit` share one form (`events.edit` only); edits send only
+  the changed fields and server errors are shown unchanged. Calendar dates go
+  through the dependency-free `src/eventDates.ts` (no browser time zone), with
+  a Node check in `frontend/README.md`. An Events tab comes first for every
+  role, and `/` now lands users without `invoices.review` on `/events`.
+  Pending hand checks: both themes at 375 px and desktop on the Docker stack
+  and on a real phone.
 - Events API (backend only; no screens yet). New `events` and append-only
   `activity_log` tables in one migration. `/api/v1/events`: `POST`
   (`events.edit`), `PATCH /{id}` (`events.edit`, partial), `GET ?from=&to=`

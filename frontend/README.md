@@ -2,8 +2,9 @@
 
 React + TypeScript + Vite PWA (pnpm) for the Club Operations Platform. It is
 currently the **Phase 0.5 frontend**: internal sign-in, staff-account
-management and the invoice review workspace. No platform modules (dashboard,
-events, promoter form, mobile stock counts) exist yet.
+management, the invoice review workspace and the events screens (upcoming
+list, month view, detail and create/edit form). No other platform modules
+(dashboard, promoter form, mobile stock counts) exist yet.
 
 ## Run
 
@@ -49,6 +50,11 @@ system font.
 - `src/connectivity.ts` — online/offline state fed by `request()` and the
   browser's `online`/`offline` events, read with `useOnline()`.
 - `src/auth.ts` — typed auth/user calls.
+- `src/events.ts` — typed events API calls, the `Event` type and the status
+  badge mapping.
+- `src/eventDates.ts` — dependency-free calendar-date helpers for events
+  (ISO parsing without the browser time zone, "Fri 11 Dec 2026" formatting,
+  next day, month stepping and the Monday-first month grid).
 - `src/App.tsx` — session check (checking → offline screen or router) and the
   session state (user, sign-out) shared with the routes through
   `src/session.ts`.
@@ -64,8 +70,13 @@ system font.
   `?redirect=` value after sign-in.
 - `src/AppShell.tsx` — signed-in layout: forced password change, or the header,
   nav tabs and page header around the current screen.
-- `src/screens.tsx` — the route screens (login, invoices, staff, account,
-  password, not found).
+- `src/screens.tsx` — the route screens (login, invoices, staff, events,
+  account, password, not found).
+- `src/EventsOverview.tsx` — `/events`: List / Month toggle, upcoming list and
+  month grid.
+- `src/EventDetail.tsx` — event detail, the shared loader for `$eventId`
+  routes, the status badge and the "Event not found" state.
+- `src/EventForm.tsx` — the create/edit event form.
 - `src/Login.tsx`, `src/ChangePassword.tsx` — sign-in and password flow.
 - `src/StaffPanel.tsx` — account management (owner/admin).
 - `src/InvoiceWorkspace.tsx` — import, review queue, corrections,
@@ -83,8 +94,12 @@ system font.
 | Path                | Who                 | Screen                                                         |
 | ------------------- | ------------------- | -------------------------------------------------------------- |
 | `/login`            | Signed out          | Sign in                                                        |
-| `/`                 | Signed in           | `/invoices` with `invoices.review`, otherwise `/account`       |
+| `/`                 | Signed in           | `/invoices` with `invoices.review`, else `/events` with `events.view`, otherwise `/account` |
 | `/invoices`         | `invoices.review`   | Invoice review                                                 |
+| `/events`           | `events.view`       | Events: `?view=list` (default) or `?view=month&month=YYYY-MM`  |
+| `/events/new`       | `events.edit`       | New event                                                      |
+| `/events/$eventId`  | `events.view`       | Event detail ("Event not found" for a missing or hidden id)    |
+| `/events/$eventId/edit` | `events.edit`   | Edit event                                                     |
 | `/staff`            | `staff.manage`      | Internal accounts                                              |
 | `/account`          | Signed in           | Your account (empty state)                                     |
 | `/account/password` | Signed in           | Change password; a successful change returns to `/`            |
@@ -94,10 +109,14 @@ Redirect rules (in the route files' `beforeLoad`, with `replace` so the
 back gesture never lands on a redirecting entry):
 
 - Signed out on any signed-in route → `/login?redirect=<path and query>`.
-- Without `invoices.review` on `/invoices` or without `staff.manage` on
-  `/staff` → `/` (which sends them on to `/account`); those screens never
-  render.
-- `/` → `/invoices` with `invoices.review`, otherwise `/account`.
+- Without `invoices.review` on `/invoices`, without `staff.manage` on
+  `/staff`, without `events.view` on `/events…`, or without `events.edit` on
+  `/events/new` and `/events/$eventId/edit` → `/` (which sends staff on to
+  `/events`); those screens never render.
+- `/` → `/invoices` with `invoices.review`, otherwise `/events` with
+  `events.view`, otherwise `/account`.
+- `/events` with a missing or invalid `view` or `month` shows the list and the
+  current month (no error).
 - Signed in on `/login` → the `redirect` value when `safeRedirect` accepts it,
   otherwise `/`. Only paths starting with a single `/` (no `\`, control
   characters or whitespace, same origin, and not resolving to a `//…` path
@@ -124,6 +143,14 @@ node --input-type=module -e "import { safeRedirect as s } from './src/redirect.t
 
 It prints `ok`.
 
+Check the event date helpers the same way (from `frontend/`):
+
+```bash
+node --input-type=module -e "import * as d from './src/eventDates.ts'; const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error('FAIL', what, JSON.stringify(a)); process.exit(1); } }; const w = d.monthGrid('2026-12')[0]; eq([w[0].iso, w[0].inMonth, w[1].iso, w[1].inMonth], ['2026-11-30', false, '2026-12-01', true], 'grid'); eq(d.monthGrid('2026-12').at(-1).at(-1), { iso: '2027-01-03', day: 3, inMonth: false }, 'grid end'); eq(d.stepMonth('2026-12', 1), '2027-01', 'next'); eq(d.stepMonth('2027-01', -1), '2026-12', 'prev'); for (const m of ['2026-13', '2026-00', 'abc', '', undefined]) eq(d.parseMonth(m), null, 'month ' + m); eq(d.parseMonth('2026-12'), '2026-12', 'month ok'); eq(d.formatDate('2026-12-11'), 'Fri 11 Dec 2026', 'date'); eq(d.formatDate('2026-12-12'), 'Sat 12 Dec 2026', 'date'); eq(d.formatDate('2026-09-07'), 'Mon 7 Sep 2026', 'sep'); eq(d.formatShortDate('2026-12-13'), 'Sun 13 Dec', 'short'); eq(d.nextDay('2026-12-31'), '2027-01-01', 'year end'); eq(d.nextDay('2028-02-28'), '2028-02-29', 'leap'); eq(d.nextDay('2027-02-28'), '2027-03-01', 'non-leap'); eq(d.monthBounds('2028-02'), { first: '2028-02-01', last: '2028-02-29' }, 'bounds'); eq(d.parseIsoDate('2026-02-30'), null, 'bad date'); eq(d.formatTimeRange('23:00:00', '05:00:00'), '23:00 – 05:00', 'range'); eq(d.formatTimeRange('23:00', null), 'from 23:00', 'open'); console.log('ok');"
+```
+
+It prints `ok`.
+
 ## Styling
 
 Follow [`../docs/design-system.md`](../docs/design-system.md). Compose screens
@@ -136,10 +163,12 @@ desktop widths. Fonts are bundled via Fontsource; do not add a font CDN.
 
 - Access is enforced by URL guards in `src/routes/` (see Routes), which
   re-run whenever the signed-in user changes.
-- `owner` and `admin` see the invoice workspace and staff panel.
-- `staff` can sign in and change their own password only; they land on
-  `/account` and are redirected there from `/invoices` and `/staff`, so they
-  never receive invoice data.
+- `owner` and `admin` see the invoice workspace, staff panel and events
+  (including drafts, New and Edit).
+- `staff` see the events list, month view and detail (no drafts, no New or
+  Edit) and can change their own password; they land on `/events` and are
+  redirected there from `/invoices`, `/staff` and the event form routes, so
+  they never receive invoice data.
 - Accounts flagged `must_change_password` are forced through
   `ChangePassword` at any URL; after the change the URL renders normally.
 - Expired/invalid sessions return to `/login?redirect=<current page>`.

@@ -361,6 +361,248 @@
   width: 100%;
 }
 
+/* --------------------------------------------------------------- Events */
+
+.events-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.events-views {
+  display: flex;
+  gap: 4px;
+}
+
+.event-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.event-summary {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.event-summary strong {
+  font-size: 1.125rem;
+  color: var(--bv-heading);
+  overflow-wrap: anywhere;
+}
+
+/* Cancelled events stay visible but recede. */
+.event-muted {
+  background: var(--bv-surface-sunken);
+  box-shadow: none;
+}
+
+.event-muted .event-summary strong,
+.event-muted .event-detail-header h2 {
+  color: var(--bv-fg-muted);
+}
+
+.month-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.month-steps {
+  display: flex;
+  gap: 4px;
+}
+
+.month > .status,
+.month > .alert {
+  margin-bottom: 12px;
+}
+
+.month-grid {
+  display: grid;
+  gap: 4px;
+}
+
+.month-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.month-weekday {
+  padding: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bv-fg-muted);
+  text-align: center;
+}
+
+.month-day {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  min-height: 6rem;
+  padding: 6px;
+  border: 1px solid var(--bv-line);
+  border-radius: var(--radius-sm);
+  background: var(--bv-surface);
+}
+
+.month-day-outside {
+  background: transparent;
+  color: var(--bv-fg-subtle);
+}
+
+.month-day-number {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-day[aria-current='date'] {
+  border-color: var(--bv-accent);
+  box-shadow: inset 0 0 0 1px var(--bv-accent);
+}
+
+.month-day[aria-current='date'] .month-day-number {
+  color: var(--bv-accent);
+}
+
+.month-event {
+  display: block;
+  overflow: hidden;
+  padding: 2px 6px;
+  border-left: 3px solid var(--bv-accent);
+  border-radius: 2px;
+  background: var(--bv-accent-soft);
+  color: var(--bv-fg);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-decoration: none;
+}
+
+.month-event[data-status='confirmed'] {
+  border-left-color: var(--bv-success);
+  background: var(--bv-success-soft);
+}
+
+.month-event[data-status='cancelled'] {
+  border-left-color: var(--bv-line-strong);
+  background: var(--bv-neutral-soft);
+  color: var(--bv-fg-muted);
+}
+
+.month-event-status {
+  font-weight: 400;
+}
+
+.event-detail {
+  display: grid;
+  gap: 16px;
+}
+
+.event-detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.event-detail-header h2 {
+  overflow-wrap: anywhere;
+}
+
+.event-when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-weight: 600;
+}
+
+.event-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--bv-line);
+}
+
+.event-fields dt {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--bv-fg-muted);
+}
+
+.event-fields dd {
+  margin: 4px 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.event-form {
+  display: grid;
+  gap: 16px;
+  max-width: 680px;
+}
+
+.event-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+}
+
+.event-times-hint {
+  grid-column: 1 / -1;
+}
+
+.event-fieldset {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--bv-line);
+  border-radius: var(--radius-md);
+}
+
+.event-fieldset legend {
+  padding: 0 6px;
+  font-weight: 650;
+  color: var(--bv-heading);
+}
+
 /* ----------------------------------------------------------- Responsive */
 
 @media (max-width: 760px) {
@@ -396,8 +638,35 @@
   }
 
   .review-grid,
-  .staff-create {
+  .staff-create,
+  .event-fields,
+  .event-times {
     grid-template-columns: 1fr;
+  }
+
+  .event-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .month-grid,
+  .month-row {
+    gap: 2px;
+  }
+
+  .month-day {
+    min-height: 3.5rem;
+    padding: 2px;
+  }
+
+  .month-weekday {
+    padding: 2px 0;
+    letter-spacing: 0;
+  }
+
+  .month-event {
+    padding: 1px 3px;
+    font-size: 0.6875rem;
   }
 
   .wide-field {

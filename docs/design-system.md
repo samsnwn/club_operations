@@ -183,6 +183,18 @@ Invoice date") rather than a confidence score. Extraction output is always a
 *suggestion* — a card with nothing missing still needs a human confirm
 (AGENTS.md hard rule 1); the UI must never imply otherwise.
 
+### Status mapping (events)
+
+| Status | Badge | Row |
+| --- | --- | --- |
+| `draft` | `badge-info` | normal |
+| `confirmed` | `badge-success` | normal |
+| `cancelled` | `.badge` (neutral) | muted |
+
+Cancelled events stay visible but recede (sunken surface, muted text) rather
+than turning red: red is reserved for destructive and error states. The code
+reads this from one helper, `statusBadge` in `frontend/src/events.ts`.
+
 ## 7. Layout patterns
 
 - **App shell:** `Sign` header (crest + wordmark, nav tabs, account, theme
