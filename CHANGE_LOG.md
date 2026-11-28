@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 
 ## [2026-11-28]
 
+### Added
+- Events API (backend only; no screens yet). New `events` and append-only
+  `activity_log` tables in one migration. `/api/v1/events`: `POST`
+  (`events.edit`), `PATCH /{id}` (`events.edit`, partial), `GET ?from=&to=`
+  (local start dates, inclusive, at most 62 days), `GET /upcoming` (effective
+  end after now, at most 100) and `GET /{id}` (`events.view`). Times are
+  entered in club-local time (`CLUB_TIMEZONE`, default `Europe/Berlin`, via
+  `tzdata`) and stored as UTC; an end earlier than the start is the next day,
+  times in a spring-forward gap are rejected and ambiguous fall-back times take
+  their first occurrence. Saves return overlapping non-cancelled events as a
+  warning and are never blocked. Users without `events.view_drafts` never see
+  drafts (404 by id). Each change writes one `event.created`,
+  `event.updated` or `event.cancelled` activity row with the changed fields in
+  the same commit; there is no delete route and no activity-log read route.
+
 ### Changed
 - Named permissions replace role checks. `backend/app/auth/permissions.py`
   holds the one action map (`events.view` for owner/admin/staff;
