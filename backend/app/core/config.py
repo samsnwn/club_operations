@@ -4,7 +4,9 @@ Credentials and real club data must never be committed; `.env` is gitignored.
 """
 
 from functools import lru_cache
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,6 +35,18 @@ class Settings(BaseSettings):
     login_failure_window_minutes: int = 15
     login_max_failures_per_account: int = 10
     login_max_failures_per_address: int = 30
+
+    # IANA zone the club works in; events are entered in it and stored as UTC.
+    club_timezone: str = "Europe/Berlin"
+
+    @field_validator("club_timezone")
+    @classmethod
+    def _known_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ValueError, ZoneInfoNotFoundError) as exc:
+            raise ValueError(f"Unknown timezone: {value}") from exc
+        return value
 
 
 @lru_cache
