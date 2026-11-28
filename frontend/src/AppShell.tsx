@@ -1,5 +1,6 @@
 import { Link, Outlet, useMatches } from '@tanstack/react-router';
 
+import { can } from './auth';
 import { ChangePassword } from './ChangePassword';
 import { useOnline } from './connectivity';
 import { useSession } from './session';
@@ -32,7 +33,6 @@ export function AppShell() {
     );
   }
 
-  const canManage = user.role === 'owner' || user.role === 'admin';
   const heading = matches.at(-1)?.staticData;
 
   return (
@@ -47,12 +47,12 @@ export function AppShell() {
           </div>
         </div>
         <nav className="nav-tabs app-nav" aria-label="Sections">
-          {canManage && (
+          {can(user, 'invoices.review') && (
             <Link to="/invoices" className="nav-tab" activeProps={activeTab}>
               Invoices
             </Link>
           )}
-          {canManage && (
+          {can(user, 'staff.manage') && (
             <Link to="/staff" className="nav-tab" activeProps={activeTab}>
               Staff
             </Link>

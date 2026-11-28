@@ -12,9 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
-import { Route as AuthenticatedManagerRouteRouteImport } from './routes/_authenticated/_manager/route'
-import { Route as AuthenticatedManagerInvoicesRouteImport } from './routes/_authenticated/_manager/invoices'
-import { Route as AuthenticatedManagerStaffRouteImport } from './routes/_authenticated/_manager/staff'
+import { Route as AuthenticatedInvoicesRouteImport } from './routes/_authenticated/invoices'
+import { Route as AuthenticatedStaffRouteImport } from './routes/_authenticated/staff'
 import { Route as AuthenticatedAccountIndexRouteImport } from './routes/_authenticated/account/index'
 import { Route as AuthenticatedAccountPasswordRouteImport } from './routes/_authenticated/account/password'
 
@@ -32,23 +31,16 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedManagerRouteRoute =
-  AuthenticatedManagerRouteRouteImport.update({
-    id: '/_manager',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedManagerInvoicesRoute =
-  AuthenticatedManagerInvoicesRouteImport.update({
-    id: '/invoices',
-    path: '/invoices',
-    getParentRoute: () => AuthenticatedManagerRouteRoute,
-  } as any)
-const AuthenticatedManagerStaffRoute =
-  AuthenticatedManagerStaffRouteImport.update({
-    id: '/staff',
-    path: '/staff',
-    getParentRoute: () => AuthenticatedManagerRouteRoute,
-  } as any)
+const AuthenticatedInvoicesRoute = AuthenticatedInvoicesRouteImport.update({
+  id: '/invoices',
+  path: '/invoices',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedStaffRoute = AuthenticatedStaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAccountIndexRoute =
   AuthenticatedAccountIndexRouteImport.update({
     id: '/account/',
@@ -65,16 +57,16 @@ const AuthenticatedAccountPasswordRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/login': typeof LoginRoute
-  '/invoices': typeof AuthenticatedManagerInvoicesRoute
-  '/staff': typeof AuthenticatedManagerStaffRoute
+  '/invoices': typeof AuthenticatedInvoicesRoute
+  '/staff': typeof AuthenticatedStaffRoute
   '/account/password': typeof AuthenticatedAccountPasswordRoute
   '/account/': typeof AuthenticatedAccountIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
+  '/invoices': typeof AuthenticatedInvoicesRoute
+  '/staff': typeof AuthenticatedStaffRoute
   '/': typeof AuthenticatedIndexRoute
-  '/invoices': typeof AuthenticatedManagerInvoicesRoute
-  '/staff': typeof AuthenticatedManagerStaffRoute
   '/account/password': typeof AuthenticatedAccountPasswordRoute
   '/account': typeof AuthenticatedAccountIndexRoute
 }
@@ -82,10 +74,9 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/login': typeof LoginRoute
-  '/_authenticated/_manager': typeof AuthenticatedManagerRouteRouteWithChildren
+  '/_authenticated/invoices': typeof AuthenticatedInvoicesRoute
+  '/_authenticated/staff': typeof AuthenticatedStaffRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
-  '/_authenticated/_manager/invoices': typeof AuthenticatedManagerInvoicesRoute
-  '/_authenticated/_manager/staff': typeof AuthenticatedManagerStaffRoute
   '/_authenticated/account/password': typeof AuthenticatedAccountPasswordRoute
   '/_authenticated/account/': typeof AuthenticatedAccountIndexRoute
 }
@@ -94,15 +85,14 @@ export interface FileRouteTypes {
   fullPaths:
     '/' | '/login' | '/invoices' | '/staff' | '/account/password' | '/account/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/' | '/invoices' | '/staff' | '/account/password' | '/account'
+  to: '/login' | '/invoices' | '/staff' | '/' | '/account/password' | '/account'
   id:
     | '__root__'
     | '/_authenticated'
     | '/login'
-    | '/_authenticated/_manager'
+    | '/_authenticated/invoices'
+    | '/_authenticated/staff'
     | '/_authenticated/'
-    | '/_authenticated/_manager/invoices'
-    | '/_authenticated/_manager/staff'
     | '/_authenticated/account/password'
     | '/_authenticated/account/'
   fileRoutesById: FileRoutesById
@@ -135,26 +125,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/_manager': {
-      id: '/_authenticated/_manager'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedManagerRouteRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/_manager/invoices': {
-      id: '/_authenticated/_manager/invoices'
+    '/_authenticated/invoices': {
+      id: '/_authenticated/invoices'
       path: '/invoices'
       fullPath: '/invoices'
-      preLoaderRoute: typeof AuthenticatedManagerInvoicesRouteImport
-      parentRoute: typeof AuthenticatedManagerRouteRoute
+      preLoaderRoute: typeof AuthenticatedInvoicesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/_manager/staff': {
-      id: '/_authenticated/_manager/staff'
+    '/_authenticated/staff': {
+      id: '/_authenticated/staff'
       path: '/staff'
       fullPath: '/staff'
-      preLoaderRoute: typeof AuthenticatedManagerStaffRouteImport
-      parentRoute: typeof AuthenticatedManagerRouteRoute
+      preLoaderRoute: typeof AuthenticatedStaffRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/account/': {
       id: '/_authenticated/account/'
@@ -173,31 +156,17 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface AuthenticatedManagerRouteRouteChildren {
-  AuthenticatedManagerInvoicesRoute: typeof AuthenticatedManagerInvoicesRoute
-  AuthenticatedManagerStaffRoute: typeof AuthenticatedManagerStaffRoute
-}
-
-const AuthenticatedManagerRouteRouteChildren: AuthenticatedManagerRouteRouteChildren =
-  {
-    AuthenticatedManagerInvoicesRoute: AuthenticatedManagerInvoicesRoute,
-    AuthenticatedManagerStaffRoute: AuthenticatedManagerStaffRoute,
-  }
-
-const AuthenticatedManagerRouteRouteWithChildren =
-  AuthenticatedManagerRouteRoute._addFileChildren(
-    AuthenticatedManagerRouteRouteChildren,
-  )
-
 interface AuthenticatedRouteRouteChildren {
-  AuthenticatedManagerRouteRoute: typeof AuthenticatedManagerRouteRouteWithChildren
+  AuthenticatedInvoicesRoute: typeof AuthenticatedInvoicesRoute
+  AuthenticatedStaffRoute: typeof AuthenticatedStaffRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAccountPasswordRoute: typeof AuthenticatedAccountPasswordRoute
   AuthenticatedAccountIndexRoute: typeof AuthenticatedAccountIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
-  AuthenticatedManagerRouteRoute: AuthenticatedManagerRouteRouteWithChildren,
+  AuthenticatedInvoicesRoute: AuthenticatedInvoicesRoute,
+  AuthenticatedStaffRoute: AuthenticatedStaffRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAccountPasswordRoute: AuthenticatedAccountPasswordRoute,
   AuthenticatedAccountIndexRoute: AuthenticatedAccountIndexRoute,

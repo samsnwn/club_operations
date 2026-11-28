@@ -5,11 +5,28 @@ import { request } from './api';
 
 export type Role = 'owner' | 'admin' | 'staff';
 
+// Named actions from the backend permission map (`app/auth/permissions.py`).
+export type Permission =
+  | 'events.view'
+  | 'events.view_drafts'
+  | 'events.edit'
+  | 'invoices.review'
+  | 'staff.manage';
+
 export type CurrentUser = {
   username: string;
   role: Role;
   must_change_password: boolean;
+  permissions: Permission[];
 };
+
+/** Whether the signed-in user may perform `action`; no user means no. */
+export function can(
+  user: CurrentUser | null | undefined,
+  action: Permission,
+): boolean {
+  return user?.permissions.includes(action) ?? false;
+}
 
 export type StaffUser = {
   id: number;
