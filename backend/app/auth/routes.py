@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.accounts import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from app.auth.dependencies import authenticated_user
+from app.auth.permissions import permissions_for
 from app.auth.security import DUMMY_PASSWORD_HASH, hash_password, verify_password
 from app.auth.sessions import (
     COOKIE_NAME,
@@ -57,6 +58,7 @@ def _identity(user: User) -> dict:
         "username": user.username,
         "role": user.role,
         "must_change_password": user.must_change_password,
+        "permissions": permissions_for(user.role),
     }
 
 

@@ -83,9 +83,9 @@ system font.
 | Path                | Who                 | Screen                                                         |
 | ------------------- | ------------------- | -------------------------------------------------------------- |
 | `/login`            | Signed out          | Sign in                                                        |
-| `/`                 | Signed in           | Redirects owner/admin to `/invoices`, staff to `/account`      |
-| `/invoices`         | Owner, admin        | Invoice review                                                 |
-| `/staff`            | Owner, admin        | Internal accounts                                              |
+| `/`                 | Signed in           | `/invoices` with `invoices.review`, otherwise `/account`       |
+| `/invoices`         | `invoices.review`   | Invoice review                                                 |
+| `/staff`            | `staff.manage`      | Internal accounts                                              |
 | `/account`          | Signed in           | Your account (empty state)                                     |
 | `/account/password` | Signed in           | Change password; a successful change returns to `/`            |
 | any other path      | Anyone              | Not-found page with a link to `/`                              |
@@ -94,7 +94,10 @@ Redirect rules (in the route files' `beforeLoad`, with `replace` so the
 back gesture never lands on a redirecting entry):
 
 - Signed out on any signed-in route → `/login?redirect=<path and query>`.
-- Staff on `/invoices` or `/staff` → `/account`; those screens never render.
+- Without `invoices.review` on `/invoices` or without `staff.manage` on
+  `/staff` → `/` (which sends them on to `/account`); those screens never
+  render.
+- `/` → `/invoices` with `invoices.review`, otherwise `/account`.
 - Signed in on `/login` → the `redirect` value when `safeRedirect` accepts it,
   otherwise `/`. Only paths starting with a single `/` (no `\`, control
   characters or whitespace, same origin, and not resolving to a `//…` path
@@ -103,11 +106,13 @@ back gesture never lands on a redirecting entry):
 - Sign out → `/login` with no `redirect`.
 
 Adding a route: create a file under `src/routes/` (for example
-`src/routes/_authenticated/_manager/reports.tsx` for an owner/admin page at
-`/reports`) exporting `Route = createFileRoute(...)`. Files in
-`_authenticated/` require a signed-in user and render inside the shell; files
-in `_authenticated/_manager/` are owner/admin only; `staticData` sets the page
-heading. `pnpm run dev` or `pnpm run build` regenerates
+`src/routes/_authenticated/reports.tsx` for a page at `/reports`) exporting
+`Route = createFileRoute(...)`. Files in `_authenticated/` require a signed-in
+user and render inside the shell. To restrict a page to a named permission,
+give it a `beforeLoad` that throws `redirect({ to: '/', replace: true })`
+unless `can(context.user, '<action>')` passes (`can` and the `Permission`
+names live in `src/auth.ts`, mirroring `backend/app/auth/permissions.py`);
+`staticData` sets the page heading. `pnpm run dev` or `pnpm run build` regenerates
 `src/routeTree.gen.ts` (the plugin fills in the `createFileRoute` path); commit
 it with the route.
 

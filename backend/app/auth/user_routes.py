@@ -18,7 +18,7 @@ from app.auth.accounts import (
     USERNAME_PATTERN,
     Role,
 )
-from app.auth.dependencies import require_role
+from app.auth.dependencies import require_permission
 from app.auth.security import hash_password
 from app.auth.sessions import delete_user_sessions
 from app.db.base import get_db
@@ -26,7 +26,7 @@ from app.models import User
 
 router = APIRouter(prefix="/users", tags=["users"])
 
-Manager = Annotated[User, Depends(require_role("owner", "admin"))]
+Manager = Annotated[User, Depends(require_permission("staff.manage"))]
 
 
 class CreateUserPayload(BaseModel):
