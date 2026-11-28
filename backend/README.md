@@ -24,6 +24,10 @@ Interactive API docs: `http://localhost:8080/docs`.
 - `/api/v1/auth/*` — `login`, `logout`, `me`, `password`.
 - `/api/v1/users` — account management (owner manages everyone; admin manages
   `staff`; no self-registration).
+- `/api/v1/events` — hand-entered events: create and patch (`events.edit`),
+  date-range list, `upcoming` and get by id (`events.view`). Times are
+  club-local (`CLUB_TIMEZONE`) and stored as UTC; drafts are hidden from users
+  without `events.view_drafts`; every change writes an activity-log row.
 - `/api/v1/invoices/*` — thin facade over the independent invoice service.
   Owner/admin only; the browser never talks to the invoice service directly.
 

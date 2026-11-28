@@ -1,7 +1,7 @@
 # Blue Velvet Club Operations
 
-Shared language for the club's operations platform. Only the invoice-ingestion
-quick win (PLAN.md §Phase 0.5) is defined so far.
+Shared language for the club's operations platform. So far it defines the
+invoice-ingestion quick win (PLAN.md §Phase 0.5) and events.
 
 ## Invoice ingestion
 
@@ -66,3 +66,19 @@ _Avoid_: Approve, accept
 A reviewer's decision that a capture should never be exported. Final; the
 original is kept on file.
 _Avoid_: Delete, discard
+
+## Events
+
+**Draft**:
+An event still being planned. Only owners and admins can see it; staff never
+do.
+_Avoid_: Pending, tentative, hidden
+
+**Confirmed**:
+An event that is going ahead. Visible to staff.
+_Avoid_: Approved, booked, published
+
+**Cancelled**:
+An event that will not go ahead. It is kept and can be restored, stays visible
+to staff, and never counts as an overlap.
+_Avoid_: Deleted, removed
