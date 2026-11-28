@@ -6,7 +6,11 @@ import { can } from '../../auth';
 export const Route = createFileRoute('/_authenticated/')({
   beforeLoad: ({ context }) => {
     throw redirect({
-      to: can(context.user, 'invoices.review') ? '/invoices' : '/account',
+      to: can(context.user, 'invoices.review')
+        ? '/invoices'
+        : can(context.user, 'events.view')
+          ? '/events'
+          : '/account',
       replace: true,
     });
   },

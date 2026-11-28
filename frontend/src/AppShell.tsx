@@ -47,6 +47,11 @@ export function AppShell() {
           </div>
         </div>
         <nav className="nav-tabs app-nav" aria-label="Sections">
+          {can(user, 'events.view') && (
+            <Link to="/events" className="nav-tab" activeProps={activeTab}>
+              Events
+            </Link>
+          )}
           {can(user, 'invoices.review') && (
             <Link to="/invoices" className="nav-tab" activeProps={activeTab}>
               Invoices

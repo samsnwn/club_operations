@@ -6,6 +6,7 @@
 import { createRouter } from '@tanstack/react-router';
 
 import type { CurrentUser } from './auth';
+import type { Event } from './events';
 import { routeTree } from './routeTree.gen';
 
 export type RouterContext = { user: CurrentUser | null };
@@ -24,5 +25,9 @@ declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     title?: string;
     description?: string;
+  }
+  // Navigation state, never in the URL: a save's overlaps for the detail page.
+  interface HistoryState {
+    overlaps?: Event[];
   }
 }
