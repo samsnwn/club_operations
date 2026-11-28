@@ -513,7 +513,7 @@
 .month-event[data-status='cancelled'] {
   border-left-color: var(--bv-line-strong);
   background: var(--bv-neutral-soft);
-  color: var(--bv-fg-subtle);
+  color: var(--bv-fg-muted);
 }
 
 .month-event-status {
