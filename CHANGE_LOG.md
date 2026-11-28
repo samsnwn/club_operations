@@ -4,6 +4,25 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project currently has no runtime releases, so entries are dated by change.
 
+## [2026-11-28]
+
+### Changed
+- Named permissions replace role checks. `backend/app/auth/permissions.py`
+  holds the one action map (`events.view` for owner/admin/staff;
+  `events.view_drafts`, `events.edit`, `invoices.review` and `staff.manage`
+  for owner/admin). `require_permission(action)` replaces `require_role`
+  (removed); it rejects unknown action names at definition time. The invoice
+  facade requires `invoices.review` and `/api/v1/users` requires
+  `staff.manage`; the finer owner/admin account rules are unchanged.
+- `/api/v1/auth/login` and `/api/v1/auth/me` return the user's sorted
+  `permissions` list.
+- Frontend: `can(user, action)` and a `Permission` type in `src/auth.ts`
+  drive the Invoices/Staff tabs, the `/` landing choice and the guards.
+  The `_manager` layout is gone: `/invoices` and `/staff` each have their own
+  `beforeLoad` and send users without the permission to `/` (and on to
+  `/account`). URLs are unchanged. The `events.*` actions exist only in the
+  map and the identity; there is no Events module yet.
+
 ## [2026-11-27]
 
 ### Changed
