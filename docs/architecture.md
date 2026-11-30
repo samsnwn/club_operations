@@ -28,6 +28,18 @@ the scheduled catch-up run and automatic digest sending. Confirmed invoice data 
 intended to flow into the main platform's Documents and Finance modules later
 rather than being throwaway work.
 
+Faults have one error shape in both services: `{"detail": "<message>",
+"code": "<stable_code>"}`, with the codes defined once per service in
+`app/core/errors.py`. The facade's `_request` is the only place that
+translates them: an unreachable or timed-out service becomes 503
+`invoice_service_unavailable`, a refused internal token becomes 502
+`invoice_service_misconfigured`, and any other service error passes through
+with its status, `detail` and `code` (never an invented one). The frontend
+treats itself as offline only when fetch fails or a 502/503/504 arrives
+without a JSON `detail` body (the proxy's empty 502 when the backend is
+down), so invoice-service faults show inline on the invoice screen instead of
+the Offline bar.
+
 ## Data and integration direction
 
 - Backend is source of truth for operational data.
