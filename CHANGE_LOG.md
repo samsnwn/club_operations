@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 
 ## [2026-11-30]
 
+### Changed
+- Invoice review lifecycle in one module (#26).
+  `invoice-service/app/review/lifecycle.py` now owns the review rules that
+  were spread across the model, routes, pipeline, extraction, digest and
+  export: the `Status` StrEnum (the only writer of `Invoice.status`), required
+  and suggested fields, amount parsing (`parse_amount`; unparsable amounts are
+  dropped), the open-queue order, guarded confirm/reject and the
+  awaiting-export count (replacing the unused `pending_export_count`). It
+  raises domain errors (`InvoiceNotFound`, `AlreadyDecided`,
+  `RequiredFieldsMissing`); the routes map them to the same 404/409/422
+  responses as before. `extract_fields` returns raw text matches. The
+  internal-token and reviewer dependencies moved to `app/core/auth.py`.
+  New interface-only `tests/test_lifecycle.py`.
+
+### Removed
+- The `status` query parameter of `GET /api/v1/queue` and of the backend
+  relay `GET /api/v1/invoices/queue`: both return open invoices only (an old
+  `?status=` is ignored). The ORM default status is gone too; ingestion
+  always sets the first status. Dates stay strings for now; real dates are
+  the next slice.
+
 ### Added
 - Module dashboard on `/` (#21). Every signed-in user lands on a launcher:
   live boxes picked by permission (Events, Invoices, Staff accounts,
