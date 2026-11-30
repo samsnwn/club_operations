@@ -1,24 +1,30 @@
 // Small API client: same-origin fetch, typed JSON, explicit HTTP errors.
 
 import { setOnline } from './connectivity';
+import { isUnreachable } from './reachability';
+
+export { isUnreachable };
 
 export class ApiError extends Error {
   readonly status: number;
+  readonly code?: string;
+  // Raw response text, so `isServerUnreachable` can apply `isUnreachable`.
+  readonly body: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, body = '', code?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.body = body;
+    this.code = code;
   }
 }
 
 // True when the request never got a usable answer: fetch rejected (network
-// failure) or a gateway reported the backend as unavailable.
-const UNREACHABLE_STATUSES = [502, 503, 504];
-
+// failure) or a gateway answered without the backend's JSON error body.
 export function isServerUnreachable(error: unknown): boolean {
   if (error instanceof ApiError) {
-    return UNREACHABLE_STATUSES.includes(error.status);
+    return isUnreachable(error.status, error.body);
   }
   return error instanceof TypeError;
 }
@@ -41,14 +47,26 @@ function detailFromBody(body: unknown): string | null {
   return null;
 }
 
-async function errorMessage(response: Response): Promise<string> {
-  const text = await response.text();
-  if (!text) return `Request failed (${response.status})`;
+function errorMessage(status: number, text: string): string {
+  if (!text) return `Request failed (${status})`;
   try {
     return detailFromBody(JSON.parse(text)) ?? text;
   } catch {
     return text;
   }
+}
+
+function codeFromBody(text: string): string | undefined {
+  try {
+    const body: unknown = JSON.parse(text);
+    if (typeof body === 'object' && body !== null && 'code' in body) {
+      const code = (body as { code: unknown }).code;
+      if (typeof code === 'string') return code;
+    }
+  } catch {
+    // Not JSON: no code.
+  }
+  return undefined;
 }
 
 export async function request<T>(
@@ -65,13 +83,19 @@ export async function request<T>(
     if (isServerUnreachable(error)) setOnline(false);
     throw error;
   }
-  // Any answer except a gateway error proves the server is reachable.
-  setOnline(!UNREACHABLE_STATUSES.includes(response.status));
+  const text = await response.text();
+  // Any answer except a bare gateway error proves the server is reachable.
+  setOnline(!isUnreachable(response.status, text));
   if (!response.ok) {
-    throw new ApiError(response.status, await errorMessage(response));
+    throw new ApiError(
+      response.status,
+      errorMessage(response.status, text),
+      text,
+      codeFromBody(text),
+    );
   }
   if (response.status === 204) {
     return undefined as T;
   }
-  return response.json() as Promise<T>;
+  return JSON.parse(text) as T;
 }
