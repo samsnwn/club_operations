@@ -4,12 +4,19 @@ import threading
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.auth import internal_token
 from app.core.config import get_settings
+from app.core.errors import (
+    DRIVE_ACCESS_REFUSED,
+    DRIVE_UNAVAILABLE,
+    IMPORT_RUNNING,
+    INVOICE_NOT_FOUND,
+    CodedHTTPException,
+)
 from app.db.base import get_db
 from app.ingestion import pipeline
 from app.ingestion.drive import DriveAccessRefused, DriveUnavailable
@@ -32,13 +39,13 @@ def import_invoices(
     """Import from the invoice folder (or the local inbox in development).
     A broken Drive connection fails visibly instead of reporting 0 new."""
     if not _import_lock.acquire(blocking=False):
-        raise HTTPException(status_code=409, detail="An import is already running")
+        raise CodedHTTPException(409, "An import is already running", IMPORT_RUNNING)
     try:
         return {"new_invoices": pipeline.import_invoices(db)}
     except DriveUnavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise CodedHTTPException(503, str(exc), DRIVE_UNAVAILABLE) from exc
     except DriveAccessRefused as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise CodedHTTPException(502, str(exc), DRIVE_ACCESS_REFUSED) from exc
     finally:
         _import_lock.release()
 
@@ -51,10 +58,10 @@ def original_file(
 ) -> FileResponse:
     invoice = db.get(Invoice, invoice_id)
     if invoice is None:
-        raise HTTPException(status_code=404, detail="Invoice not found")
+        raise CodedHTTPException(404, "Invoice not found", INVOICE_NOT_FOUND)
     path = attachment_path(get_settings().attachments_dir, invoice.content_hash)
     if not path.is_file():
-        raise HTTPException(status_code=404, detail="Original file not found")
+        raise CodedHTTPException(404, "Original file not found", INVOICE_NOT_FOUND)
     media_type = "application/octet-stream"
     with path.open("rb") as file:
         header = file.read(12)

@@ -253,14 +253,18 @@ def test_import_uses_drive_when_configured(
 
 
 @pytest.mark.parametrize(
-    ("error", "status"),
+    ("error", "status", "code"),
     [
-        (DriveUnavailable("Google Drive unavailable"), 503),
-        (DriveAccessRefused("Google Drive access refused"), 502),
+        (DriveUnavailable("Google Drive unavailable"), 503, "drive_unavailable"),
+        (
+            DriveAccessRefused("Google Drive access refused"),
+            502,
+            "drive_access_refused",
+        ),
     ],
 )
 def test_import_endpoint_reports_drive_failures(
-    monkeypatch: pytest.MonkeyPatch, error: Exception, status: int
+    monkeypatch: pytest.MonkeyPatch, error: Exception, status: int, code: str
 ) -> None:
     def failing(db: Session) -> int:
         raise error
@@ -276,7 +280,7 @@ def test_import_endpoint_reports_drive_failures(
     finally:
         Base.metadata.drop_all(engine)
     assert response.status_code == status
-    assert response.json()["detail"] == str(error)
+    assert response.json() == {"detail": str(error), "code": code}
 
 
 def test_file_over_the_page_limit_is_not_downloaded_again(

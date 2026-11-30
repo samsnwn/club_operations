@@ -14,6 +14,7 @@ from fastapi import FastAPI
 
 from app.api.v1.router import api_v1_router
 from app.core.config import DEFAULT_INTERNAL_TOKEN, Settings, get_settings
+from app.core.errors import CodedHTTPException, coded_http_exception_handler
 
 log = logging.getLogger(__name__)
 
@@ -49,6 +50,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     _validate_security(settings)
     api = FastAPI(title=settings.app_name, lifespan=_lifespan)
+    api.add_exception_handler(CodedHTTPException, coded_http_exception_handler)
     api.include_router(api_v1_router, prefix=settings.api_v1_prefix)
     return api
 

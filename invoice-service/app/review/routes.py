@@ -12,11 +12,17 @@ import re
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.core.auth import current_reviewer
+from app.core.errors import (
+    ALREADY_DECIDED,
+    INVOICE_NOT_FOUND,
+    REQUIRED_FIELDS_MISSING,
+    CodedHTTPException,
+)
 from app.db.base import get_db
 from app.models.invoice import Invoice
 from app.review import lifecycle
@@ -48,7 +54,7 @@ def get_item(
 ) -> dict:
     invoice = db.get(Invoice, invoice_id)
     if invoice is None:
-        raise HTTPException(status_code=404, detail="Invoice not found")
+        raise CodedHTTPException(404, "Invoice not found", INVOICE_NOT_FOUND)
     return {**lifecycle.view(invoice), "extracted_text": invoice.extracted_text}
 
 
@@ -100,14 +106,17 @@ def confirm(
     try:
         invoice = lifecycle.confirm(db, invoice_id, payload.model_dump(), reviewer)
     except InvoiceNotFound:
-        raise HTTPException(status_code=404, detail="Invoice not found") from None
+        raise CodedHTTPException(404, "Invoice not found", INVOICE_NOT_FOUND) from None
     except RequiredFieldsMissing as exc:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Required before confirming: {', '.join(exc.fields)}",
+        raise CodedHTTPException(
+            422,
+            f"Required before confirming: {', '.join(exc.fields)}",
+            REQUIRED_FIELDS_MISSING,
         ) from None
     except AlreadyDecided as exc:
-        raise HTTPException(status_code=409, detail=f"Already {exc.status}") from None
+        raise CodedHTTPException(
+            409, f"Already {exc.status}", ALREADY_DECIDED
+        ) from None
     log.info("Invoice %s confirmed by %s", invoice_id, reviewer)
     return {
         "id": invoice.id,
@@ -125,12 +134,15 @@ def reject(
     try:
         invoice = lifecycle.reject(db, invoice_id, reviewer)
     except InvoiceNotFound:
-        raise HTTPException(status_code=404, detail="Invoice not found") from None
+        raise CodedHTTPException(404, "Invoice not found", INVOICE_NOT_FOUND) from None
     except AlreadyDecided as exc:
         if exc.status == Status.CONFIRMED:
-            raise HTTPException(
-                status_code=409,
-                detail="Already confirmed — ask the accountant to fix the sheet instead",
+            raise CodedHTTPException(
+                409,
+                "Already confirmed — ask the accountant to fix the sheet instead",
+                ALREADY_DECIDED,
             ) from None
-        raise HTTPException(status_code=409, detail=f"Already {exc.status}") from None
+        raise CodedHTTPException(
+            409, f"Already {exc.status}", ALREADY_DECIDED
+        ) from None
     return {"id": invoice.id, "status": invoice.status}
