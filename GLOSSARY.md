@@ -67,6 +67,10 @@ A reviewer's decision that a capture should never be exported. Final; the
 original is kept on file.
 _Avoid_: Delete, discard
 
+**Awaiting export**:
+A confirmed invoice that has not yet been written to the accounting sheet.
+_Avoid_: Pending export, unexported, ready
+
 ## Events
 
 **Draft**:
