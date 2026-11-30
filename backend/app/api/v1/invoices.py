@@ -60,7 +60,6 @@ async def _request(
     *,
     reviewer: str,
     json: dict[str, Any] | None = None,
-    params: dict[str, str] | None = None,
     raw_response: bool = False,
     timeout: float | None = None,
 ) -> Any:
@@ -74,7 +73,6 @@ async def _request(
                 url,
                 headers=_service_headers(reviewer),
                 json=json,
-                params=params,
                 **extra,
             )
     except httpx.RequestError as exc:
@@ -115,14 +113,9 @@ async def import_invoices(user: InvoiceReviewer) -> dict:
 
 
 @router.get("/queue")
-async def invoice_queue(user: InvoiceReviewer, status: str = "open") -> Any:
-    """Open invoices by default; the service owns the order."""
-    return await _request(
-        "GET",
-        "/api/v1/queue",
-        reviewer=user.username,
-        params={"status": status},
-    )
+async def invoice_queue(user: InvoiceReviewer) -> Any:
+    """Open invoices only; the service owns the filter and the order."""
+    return await _request("GET", "/api/v1/queue", reviewer=user.username)
 
 
 @router.get("/{invoice_id}")

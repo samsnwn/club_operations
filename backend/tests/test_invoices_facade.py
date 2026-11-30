@@ -90,43 +90,25 @@ def test_admin_can_reach_invoice_routes(
     )
     app.dependency_overrides[current_user] = lambda: admin
     try:
-        assert (
-            client.get("/api/v1/invoices/queue?status=pending_review").status_code
-            == 200
-        )
+        assert client.get("/api/v1/invoices/queue").status_code == 200
     finally:
         app.dependency_overrides[current_user] = lambda: TEST_USER
 
 
-def test_queue_defaults_to_open_invoices(
+def test_queue_forwards_no_status_parameter(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """One service call; the service owns the open filter and its order."""
-    requested: list[str] = []
+    """The service lists open invoices only; a client `?status=` is dropped."""
+    requested: list[dict[str, str]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        requested.append(str(request.url.params["status"]))
+        requested.append(dict(request.url.params))
         return httpx.Response(200, json={"count": 0, "items": []})
 
     _use_service(monkeypatch, handler)
     assert client.get("/api/v1/invoices/queue").status_code == 200
-    assert requested == ["open"]
-
-
-def test_queue_single_status_passes_status_through(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    requested: list[str] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        requested.append(str(request.url.params["status"]))
-        return httpx.Response(200, json={"count": 0, "items": []})
-
-    _use_service(monkeypatch, handler)
-    assert (
-        client.get("/api/v1/invoices/queue?status=needs_attention").status_code == 200
-    )
-    assert requested == ["needs_attention"]
+    assert client.get("/api/v1/invoices/queue?status=confirmed").status_code == 200
+    assert requested == [{}, {}]
 
 
 def test_facade_forwards_internal_service_token(
@@ -141,7 +123,7 @@ def test_facade_forwards_internal_service_token(
         return httpx.Response(200, json={"count": 0, "items": []})
 
     _use_service(monkeypatch, handler)
-    assert client.get("/api/v1/invoices/queue?status=pending_review").status_code == 200
+    assert client.get("/api/v1/invoices/queue").status_code == 200
     assert seen["path"] == "/api/v1/queue"
     assert seen["authorization"] == f"Bearer {get_settings().invoice_service_token}"
     assert seen["reviewer"] == "tester"
@@ -158,7 +140,7 @@ def test_facade_ignores_client_supplied_reviewer(
 
     _use_service(monkeypatch, handler)
     response = client.get(
-        "/api/v1/invoices/queue?status=pending_review",
+        "/api/v1/invoices/queue",
         headers={"X-Reviewer": "someone-else"},
     )
 
@@ -209,7 +191,7 @@ def test_unavailable_service_maps_to_503(monkeypatch: pytest.MonkeyPatch) -> Non
         raise httpx.ConnectError("connection refused", request=request)
 
     _use_service(monkeypatch, handler)
-    response = client.get("/api/v1/invoices/queue?status=pending_review")
+    response = client.get("/api/v1/invoices/queue")
     assert response.status_code == 503
     assert response.json()["detail"] == "Invoice service unavailable"
 
@@ -256,7 +238,7 @@ def test_import_gets_a_longer_timeout_than_other_calls(
 
     _use_service(monkeypatch, handler)
     client.post("/api/v1/invoices/import")
-    client.get("/api/v1/invoices/queue?status=pending_review")
+    client.get("/api/v1/invoices/queue")
     assert (
         timeouts["/api/v1/internal/invoices/import"] == invoices.IMPORT_TIMEOUT_SECONDS
     )
