@@ -7,7 +7,6 @@ regexes only, and nothing here acts beyond returning suggestions.
 """
 
 import re
-from decimal import Decimal
 from typing import Final
 
 _DATE = r"[0-3]?\d\.\s?\d{1,2}\.\s?\d{2,4}"
@@ -15,7 +14,6 @@ _ISO_DATE = r"\d{4}-\d{2}-\d{2}"
 # At most 10 integer digits (`9999.999.999,99`), so a suggestion always fits
 # `Numeric(12,2)` and the confirm schema; longer OCR noise suggests nothing.
 _AMOUNT = r"€?\s*(\d{1,4}(?:[.]\d{3}){0,2},\d{2})"
-_AMOUNT_FIELDS: Final = frozenset({"net", "vat", "gross"})
 
 # Common German/English club-invoice patterns; the first match per field wins.
 _PATTERNS: Final = (
@@ -33,11 +31,6 @@ _PATTERNS: Final = (
 )
 
 
-def _parse_amount(raw: str) -> Decimal:
-    """German decimal format `1.234,56` → Decimal('1234.56')."""
-    return Decimal(raw.replace(".", "").replace(",", "."))
-
-
 def _supplier(text: str) -> str | None:
     """Naive: first plausible header line (kept honest for manual review)."""
     for line in text.splitlines()[:8]:
@@ -47,10 +40,11 @@ def _supplier(text: str) -> str | None:
     return None
 
 
-def extract_fields(text: str) -> dict[str, str | Decimal]:
-    """Suggestions found in a document's text. Never raises on malformed
-    input: an unrecognised document simply yields fewer suggestions."""
-    suggestions: dict[str, str | Decimal] = {}
+def extract_fields(text: str) -> dict[str, str]:
+    """Raw text matches found in a document's text; the review lifecycle
+    parses them into suggestions. Never raises on malformed input: an
+    unrecognised document simply yields fewer matches."""
+    suggestions: dict[str, str] = {}
     if supplier := _supplier(text):
         suggestions["supplier"] = supplier
     for fieldname, pattern in _PATTERNS:
@@ -59,8 +53,5 @@ def extract_fields(text: str) -> dict[str, str | Decimal]:
         match = re.search(pattern, text, re.IGNORECASE)
         if match is None:
             continue
-        raw = match.group(1).strip()
-        suggestions[fieldname] = (
-            _parse_amount(raw) if fieldname in _AMOUNT_FIELDS else raw
-        )
+        suggestions[fieldname] = match.group(1).strip()
     return suggestions

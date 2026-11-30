@@ -8,12 +8,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from app.core.auth import internal_token
 from app.core.config import get_settings
 from app.db.base import get_db
 from app.ingestion import pipeline
 from app.ingestion.drive import DriveAccessRefused, DriveUnavailable
 from app.models.invoice import Invoice, attachment_path
-from app.review.routes import internal_token
 
 router = APIRouter(prefix="/internal/invoices", tags=["internal"])
 

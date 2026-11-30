@@ -1,7 +1,8 @@
-"""SQLAlchemy model and the review rules every module shares.
+"""SQLAlchemy model for invoices and the attachment storage path.
 
-`Invoice` holds one capture from ingestion through review to export.
-Vocabulary follows `GLOSSARY.md` (capture, suggestion, required fields, open).
+`Invoice` holds one capture from ingestion through review to export. The
+review rules (statuses, required fields, suggestions) live in
+`app.review.lifecycle`, the only module that writes `status`.
 """
 
 from datetime import datetime
@@ -12,25 +13,6 @@ from sqlalchemy import DateTime, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
-
-# Fields extraction can suggest. The reviewer may also fill category, payment
-# method and description, which extraction never suggests.
-SUGGESTED_FIELDS = (
-    "supplier",
-    "invoice_number",
-    "invoice_date",
-    "due_date",
-    "net",
-    "vat",
-    "gross",
-)
-
-# A confirmed invoice is export-eligible, so it must at least say who was paid,
-# when and how much. The invoice number stays optional (till receipts).
-REQUIRED_FIELDS = ("supplier", "invoice_date", "gross")
-
-# Statuses still waiting for a review decision; review moves out of them once.
-OPEN_STATUSES = ("needs_attention", "pending_review")
 
 Money = Numeric(12, 2)
 
@@ -62,8 +44,8 @@ class Invoice(Base):
     vat_suggested: Mapped[Decimal | None] = mapped_column(Money)
     gross_suggested: Mapped[Decimal | None] = mapped_column(Money)
 
-    # needs_attention | pending_review → confirmed | rejected
-    status: Mapped[str] = mapped_column(String(24), default="pending_review")
+    # needs_attention | pending_review → confirmed | rejected (lifecycle.Status)
+    status: Mapped[str] = mapped_column(String(24))
     # Final reviewed values (corrections allowed before confirm).
     supplier_final: Mapped[str | None] = mapped_column(String(255))
     invoice_number_final: Mapped[str | None] = mapped_column(String(64))
@@ -81,18 +63,6 @@ class Invoice(Base):
 
     # Text layer (Tesseract OCR output or PDF text) kept for audit/retraining.
     extracted_text: Mapped[str | None] = mapped_column(Text)
-
-    def suggestions(self) -> dict:
-        return {
-            name: value
-            for name in SUGGESTED_FIELDS
-            if (value := getattr(self, f"{name}_suggested")) is not None
-        }
-
-    def missing_fields(self) -> list[str]:
-        """Required fields extraction did not suggest."""
-        suggested = self.suggestions()
-        return [name for name in REQUIRED_FIELDS if name not in suggested]
 
 
 def attachment_path(base_dir: str | Path, content_hash: str) -> Path:

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models.invoice import Invoice
-from app.review.routes import queue
+from app.review.lifecycle import Status, missing_fields, open_queue
 
 log = logging.getLogger(__name__)
 
@@ -30,15 +30,15 @@ INSTRUCTIONS = (
 
 def build_digest(db: Session) -> str:
     """Human-readable summary of every open invoice, in queue order."""
-    items = queue(db, limit=None)
-    attention = [item for item in items if item.status == "needs_attention"]
-    ready = [item for item in items if item.status == "pending_review"]
+    items = open_queue(db, limit=None)
+    attention = [item for item in items if item.status == Status.NEEDS_ATTENTION]
+    ready = [item for item in items if item.status == Status.PENDING_REVIEW]
     lines = [f"Blue Velvet Invoice Service — {len(items)} item(s) need review", ""]
     if attention:
         lines.append("!! Missing required fields — enter them by hand:")
         lines.extend(
             f"  - #{item.id} {_supplier(item)} — missing "
-            f"{', '.join(item.missing_fields())}"
+            f"{', '.join(missing_fields(item))}"
             for item in attention
         )
         lines.append("")
