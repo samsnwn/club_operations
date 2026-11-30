@@ -115,11 +115,18 @@ network and never expose it to the LAN or internet.
 
 ## Review rules
 
+One module, `app/review/lifecycle.py`, owns these rules: the statuses, the
+required fields, suggestions, the queue order, confirm/reject and the
+awaiting-export count. It is the only code that writes an invoice's status;
+the routes map its errors to HTTP responses.
+
 Ingestion marks an invoice `needs_attention` when extraction did not suggest
 every required field (`supplier`, `invoice_date`, `gross`) and
 `pending_review` otherwise; queue items list them in `missing_fields`.
-`GET /api/v1/queue` defaults to `status=open` (both statuses), needs attention
-first, then oldest first. Terms are defined in the root `GLOSSARY.md`.
+Amounts that do not parse as `1.234,56` (at most 10 integer digits) are
+dropped rather than suggested. `GET /api/v1/queue` returns open invoices only
+(both statuses; it takes no `status` parameter), needs attention first, then
+oldest first. Terms are defined in the root `GLOSSARY.md`.
 
 Confirm and reject are only accepted while an invoice is open
 (`pending_review` or `needs_attention`); any later attempt returns 409, so a rejected invoice cannot

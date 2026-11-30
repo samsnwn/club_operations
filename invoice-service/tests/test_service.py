@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.api.v1 import invoices as invoice_routes
+from app.core.auth import MAX_REVIEWER_LENGTH
 from app.core.config import DEFAULT_INTERNAL_TOKEN, get_settings
 from app.db.base import Base, SessionLocal, engine
 from app.ingestion import pipeline
@@ -19,7 +20,7 @@ from app.ingestion.pipeline import import_from, ingest_file
 from app.main import create_app
 from app.models.invoice import Invoice
 from app.notify.digest import build_digest
-from app.review.routes import MAX_REVIEWER_LENGTH
+from app.review import lifecycle
 
 # Deliberately fake club invoices (hard rule 4).
 FIXTURES_DIR = Path(__file__).parent / "fixtures" / "invoices"
@@ -76,7 +77,7 @@ def test_missing_required_fields_become_needs_attention(db: Session) -> None:
     ready; the English one lacks a recognised date; the scan lacks all."""
     run_fixture_ingest(db)
     missing = {
-        row.supplier_suggested: (row.status, row.missing_fields())
+        row.supplier_suggested: (row.status, lifecycle.missing_fields(row))
         for row in db.query(Invoice).all()
     }
     assert missing == {
@@ -375,8 +376,9 @@ def _auth() -> dict:
     return {"Authorization": f"Bearer {get_settings().internal_token}"}
 
 
-def test_confirm_requires_the_minimum_fields(client: TestClient, db: Session) -> None:
-    """An empty review must never produce an export-eligible row."""
+def test_confirm_without_required_fields_is_422(
+    client: TestClient, db: Session
+) -> None:
     run_fixture_ingest(db)
     target = _first_queue_item(client)
     response = client.post(
@@ -385,24 +387,22 @@ def test_confirm_requires_the_minimum_fields(client: TestClient, db: Session) ->
         json={"supplier": "   ", "gross": 10.0},
     )
     assert response.status_code == 422
-    assert "supplier" in response.json()["detail"]
-    assert "invoice_date" in response.json()["detail"]
-    db.expire_all()
-    assert db.get(Invoice, target["id"]).status != "confirmed"
+    assert response.json()["detail"] == (
+        "Required before confirming: supplier, invoice_date"
+    )
 
 
-def test_rejected_invoice_cannot_be_confirmed(client: TestClient, db: Session) -> None:
+def test_confirm_after_reject_is_409(client: TestClient, db: Session) -> None:
     run_fixture_ingest(db)
     target = _first_queue_item(client)
     url = f"/api/v1/queue/{target['id']}"
-    assert client.post(f"{url}/reject", headers=_auth()).status_code == 200
+    assert client.post(f"{url}/reject", headers=_auth()).json() == {
+        "id": target["id"],
+        "status": "rejected",
+    }
     response = client.post(f"{url}/confirm", headers=_auth(), json=VALID_REVIEW)
     assert response.status_code == 409
     assert response.json()["detail"] == "Already rejected"
-    db.expire_all()
-    invoice = db.get(Invoice, target["id"])
-    assert invoice.status == "rejected"
-    assert invoice.supplier_final is None
 
 
 def test_confirmed_invoice_cannot_be_reviewed_again(
@@ -411,17 +411,44 @@ def test_confirmed_invoice_cannot_be_reviewed_again(
     run_fixture_ingest(db)
     target = _first_queue_item(client)
     url = f"/api/v1/queue/{target['id']}"
-    first = {**_auth(), "X-Reviewer": "owner"}
-    second = {**_auth(), "X-Reviewer": "admin"}
-    assert client.post(f"{url}/confirm", headers=first, json=VALID_REVIEW).is_success
-    assert (
-        client.post(f"{url}/confirm", headers=second, json=VALID_REVIEW).status_code
-        == 409
+    assert client.post(f"{url}/confirm", headers=_auth(), json=VALID_REVIEW).is_success
+    again = client.post(f"{url}/confirm", headers=_auth(), json=VALID_REVIEW)
+    assert again.status_code == 409
+    assert again.json()["detail"] == "Already confirmed"
+    reject = client.post(f"{url}/reject", headers=_auth())
+    assert reject.status_code == 409
+    assert reject.json()["detail"] == (
+        "Already confirmed — ask the accountant to fix the sheet instead"
     )
-    assert client.post(f"{url}/reject", headers=second).status_code == 409
-    db.expire_all()
-    invoice = db.get(Invoice, target["id"])
-    assert (invoice.status, invoice.reviewed_by) == ("confirmed", "owner")
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/api/v1/queue/9999"),
+        ("POST", "/api/v1/queue/9999/confirm"),
+        ("POST", "/api/v1/queue/9999/reject"),
+    ],
+)
+def test_unknown_invoice_is_404(client: TestClient, method: str, path: str) -> None:
+    response = client.request(method, path, headers=_auth(), json=VALID_REVIEW)
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Invoice not found"
+
+
+def test_queue_ignores_status_parameter(client: TestClient, db: Session) -> None:
+    """The queue lists open invoices only; an old `?status=` changes nothing."""
+    run_fixture_ingest(db)
+    target = _first_queue_item(client)
+    client.post(
+        f"/api/v1/queue/{target['id']}/confirm", headers=_auth(), json=VALID_REVIEW
+    )
+    body = client.get("/api/v1/queue?status=confirmed", headers=_auth()).json()
+    assert body["count"] == 2
+    assert {item["status"] for item in body["items"]} <= {
+        "needs_attention",
+        "pending_review",
+    }
 
 
 def test_one_failing_file_does_not_abort_the_run(

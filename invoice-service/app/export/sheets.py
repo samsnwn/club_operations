@@ -14,7 +14,6 @@ The design is fixed already, so wiring later is mechanical:
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models.invoice import Invoice
 
 COLUMNS_HINT = (
     "export_date | source | supplier | invoice_number | invoice_date | "
@@ -30,12 +29,4 @@ def export_confirmed(db: Session) -> int:
     raise NotImplementedError(
         "Sheets API wiring lands only after the column mapping is confirmed "
         f"against the real sheet. Planned row shape: {COLUMNS_HINT}"
-    )
-
-
-def pending_export_count(db: Session) -> int:
-    return (
-        db.query(Invoice)
-        .filter(Invoice.status == "confirmed", Invoice.exported_at.is_(None))
-        .count()
     )

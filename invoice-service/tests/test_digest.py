@@ -11,7 +11,7 @@ from app.core.config import get_settings
 from app.db.base import Base, SessionLocal, engine
 from app.models.invoice import Invoice
 from app.notify import digest
-from app.review.routes import QUEUE_LIMIT, queue
+from app.review.lifecycle import QUEUE_LIMIT, open_queue
 
 
 @pytest.fixture(name="db")
@@ -133,6 +133,6 @@ def test_digest_counts_every_open_invoice_beyond_the_queue_limit(
     db.commit()
     body = digest.build_digest(db)
     # The review API keeps its cap; the digest counts and lists every invoice.
-    assert len(queue(db)) == QUEUE_LIMIT
+    assert len(open_queue(db)) == QUEUE_LIMIT
     assert f"— {total} item(s) need review" in body
     assert sum(line.startswith("  - #") for line in body.splitlines()) == total

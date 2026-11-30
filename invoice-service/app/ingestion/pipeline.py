@@ -18,6 +18,7 @@ from app.ingestion.drive import DriveSource
 from app.ingestion.drop_folder import DropFolderSource
 from app.models.invoice import Invoice, attachment_path
 from app.models.rejected_capture import RejectedCapture
+from app.review import lifecycle
 
 log = logging.getLogger(__name__)
 
@@ -158,9 +159,7 @@ def ingest_file(db: Session, captured: CapturedFile) -> bool:
         content_md5=content_md5,
         extracted_text=text or None,
     )
-    for fieldname, value in field_parser.extract_fields(text).items():
-        setattr(invoice, f"{fieldname}_suggested", value)
-    invoice.status = "needs_attention" if invoice.missing_fields() else "pending_review"
+    lifecycle.suggest(invoice, field_parser.extract_fields(text))
     db.add(invoice)
     try:
         db.commit()
