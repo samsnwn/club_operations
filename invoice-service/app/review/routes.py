@@ -6,12 +6,14 @@ Only CONFIRMED invoices are eligible for export — the human review point is
 the gate between extraction and the accounting sheet (hard rules 1 and 3).
 """
 
+import datetime as dt
 import logging
+import re
 from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.core.auth import current_reviewer
@@ -54,6 +56,21 @@ Amount = Annotated[
     Decimal | None, Field(allow_inf_nan=False, max_digits=12, decimal_places=2)
 ]
 
+_ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _iso_date(value: object) -> dt.date | None:
+    """ISO `YYYY-MM-DD` only; blank or null is absent. Pydantic's own `date`
+    would also take numbers and datetime strings."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    if not isinstance(value, str) or not _ISO_DATE.fullmatch(value.strip()):
+        raise ValueError("Use an ISO date (YYYY-MM-DD)")
+    return dt.date.fromisoformat(value.strip())
+
+
+InvoiceDate = Annotated[dt.date | None, BeforeValidator(_iso_date)]
+
 
 class ReviewPayload(BaseModel):
     """Final values: any field may be corrected before confirm. Values land
@@ -63,8 +80,8 @@ class ReviewPayload(BaseModel):
 
     supplier: str | None = None
     invoice_number: str | None = None
-    invoice_date: str | None = None
-    due_date: str | None = None
+    invoice_date: InvoiceDate = None
+    due_date: InvoiceDate = None
     net: Amount = None
     vat: Amount = None
     gross: Amount = None

@@ -22,6 +22,7 @@ from app.review.lifecycle import (
     missing_fields,
     open_queue,
     parse_amount,
+    parse_date,
     reject,
     suggest,
 )
@@ -37,7 +38,7 @@ FULL_MATCH = {
 }
 VALID_REVIEW = {
     "supplier": "Musterveu GmbH",
-    "invoice_date": "01.11.2026",
+    "invoice_date": dt.date(2026, 11, 1),
     "gross": Decimal("1190.00"),
 }
 
@@ -71,7 +72,7 @@ def test_suggest_sets_pending_review_when_required_fields_are_present() -> None:
     suggest(invoice, FULL_MATCH)
     assert invoice.status == Status.PENDING_REVIEW
     assert invoice.gross_suggested == Decimal("1190.00")
-    assert invoice.invoice_date_suggested == "01.11.2026"
+    assert invoice.invoice_date_suggested == dt.date(2026, 11, 1)
     assert missing_fields(invoice) == []
 
 
@@ -101,18 +102,37 @@ def test_unparsable_amounts_are_dropped() -> None:
     assert missing_fields(invoice) == ["gross"]
 
 
+def test_suggest_stores_dates_and_drops_unparsable_ones() -> None:
+    invoice = Invoice()
+    suggest(invoice, {**FULL_MATCH, "due_date": "2026-11-16"})
+    assert invoice.due_date_suggested == dt.date(2026, 11, 16)
+
+    invoice = Invoice()
+    suggest(invoice, {**FULL_MATCH, "invoice_date": "31.02.2026", "due_date": "soon"})
+    assert invoice.invoice_date_suggested is None
+    assert invoice.due_date_suggested is None
+    assert invoice.status == Status.NEEDS_ATTENTION
+    assert missing_fields(invoice) == ["invoice_date"]
+
+
 def test_confirm_writes_final_values_and_reviewer(db: Session) -> None:
     invoice = _add(db, FULL_MATCH)
     before = dt.datetime.now()
     confirmed = confirm(
         db,
         invoice.id,
-        {**VALID_REVIEW, "supplier": "Musterveru GmbH", "category": None},
+        {
+            **VALID_REVIEW,
+            "supplier": "Musterveru GmbH",
+            "due_date": dt.date(2026, 11, 16),
+            "category": None,
+        },
         "owner",
     )
     assert confirmed.status == Status.CONFIRMED
     assert confirmed.supplier_final == "Musterveru GmbH"
-    assert confirmed.invoice_date_final == "01.11.2026"
+    assert confirmed.invoice_date_final == dt.date(2026, 11, 1)
+    assert confirmed.due_date_final == dt.date(2026, 11, 16)
     assert confirmed.gross_final == Decimal("1190.00")
     assert confirmed.category_final is None
     assert confirmed.reviewed_by == "owner"
@@ -228,3 +248,28 @@ def test_awaiting_export_counts_unexported_confirmed_invoices_only(
 )
 def test_parse_amount(raw: str, amount: Decimal | None) -> None:
     assert parse_amount(raw) == amount
+
+
+@pytest.mark.parametrize(
+    ("raw", "date"),
+    [
+        ("04.11.2026", dt.date(2026, 11, 4)),
+        ("4.11.2026", dt.date(2026, 11, 4)),
+        ("4.1.26", dt.date(2026, 1, 4)),
+        ("04.11.26", dt.date(2026, 11, 4)),
+        ("04. 11. 26", dt.date(2026, 11, 4)),
+        (" 04.11.2026 ", dt.date(2026, 11, 4)),
+        ("2026-11-04", dt.date(2026, 11, 4)),
+        ("31.02.2026", None),
+        ("2026-02-30", None),
+        ("2026-11-4", None),
+        ("04.11.026", None),
+        ("04.11.20260", None),
+        ("4/11/26", None),
+        ("04.11.2026 fällig", None),
+        ("", None),
+        ("abc", None),
+    ],
+)
+def test_parse_date(raw: str, date: dt.date | None) -> None:
+    assert parse_date(raw) == date

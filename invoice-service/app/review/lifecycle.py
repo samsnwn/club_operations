@@ -7,7 +7,7 @@ required fields, needs attention, open). Only this module writes
 
 Extraction output is a suggestion until a reviewer confirms it (hard rule 1),
 and document contents are untrusted input (hard rule 7): unparsable amounts
-are dropped, never guessed.
+and dates are dropped, never guessed.
 """
 
 import datetime as dt
@@ -55,6 +55,10 @@ _AMOUNT_FIELDS = frozenset({"net", "vat", "gross"})
 # German `1.234,56`. At most 10 integer digits, so an amount always fits
 # `Numeric(12,2)` and the confirm schema.
 _GERMAN_AMOUNT = re.compile(r"\d{1,10},\d{2}")
+_DATE_FIELDS = frozenset({"invoice_date", "due_date"})
+# German `4.11.2026` / `04. 11. 26` (a two-digit year is 20YY) or ISO `2026-11-04`.
+_GERMAN_DATE = re.compile(r"(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{2}|\d{4})")
+_ISO_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 
 
 class InvoiceNotFound(Exception):
@@ -86,6 +90,23 @@ def parse_amount(raw: str) -> Decimal | None:
     return Decimal(digits.replace(",", "."))
 
 
+def parse_date(raw: str) -> dt.date | None:
+    """German `DD.MM.YY(YY)` or ISO `YYYY-MM-DD` → date; anything else
+    (including impossible dates) → None. Never raises."""
+    text = raw.strip()
+    if match := _GERMAN_DATE.fullmatch(text):
+        day, month, year = match.groups()
+        year = f"20{year}" if len(year) == 2 else year
+    elif match := _ISO_DATE.fullmatch(text):
+        year, month, day = match.groups()
+    else:
+        return None
+    try:
+        return dt.date(int(year), int(month), int(day))
+    except ValueError:
+        return None
+
+
 def suggestions(invoice: Invoice) -> dict:
     return {
         name: value
@@ -107,7 +128,12 @@ def suggest(invoice: Invoice, found: dict[str, str]) -> None:
         raw = found.get(name)
         if raw is None:
             continue
-        value = parse_amount(raw) if name in _AMOUNT_FIELDS else raw.strip() or None
+        if name in _AMOUNT_FIELDS:
+            value = parse_amount(raw)
+        elif name in _DATE_FIELDS:
+            value = parse_date(raw)
+        else:
+            value = raw.strip() or None
         if value is not None:
             setattr(invoice, f"{name}_suggested", value)
     invoice.status = (

@@ -162,15 +162,15 @@ def test_confirm_forwards_reviewer_and_payload(
         )
 
     _use_service(monkeypatch, handler)
-    response = client.post(
-        "/api/v1/invoices/7/confirm", json={"gross": 1190.0, "supplier": "Muster"}
-    )
+    payload = {"gross": 1190.0, "supplier": "Muster", "invoice_date": "2026-11-04"}
+    response = client.post("/api/v1/invoices/7/confirm", json=payload)
 
     assert response.status_code == 200
     assert response.json()["reviewed_by"] == "tester"
     assert seen["reviewer"] == "tester"
     assert seen["path"] == "/api/v1/queue/7/confirm"
-    assert json.loads(seen["json"]) == {"gross": 1190.0, "supplier": "Muster"}
+    # Dates are forwarded verbatim as ISO text.
+    assert json.loads(seen["json"]) == payload
 
 
 def test_import_hits_internal_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:

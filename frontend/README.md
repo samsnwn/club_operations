@@ -55,6 +55,9 @@ system font.
 - `src/eventDates.ts` — dependency-free calendar-date helpers for events
   (ISO parsing without the browser time zone, "Fri 11 Dec 2026" formatting,
   next day, month stepping and the Monday-first month grid).
+- `src/invoiceDates.ts` — dependency-free invoice-date helpers for the review
+  screen: ISO `YYYY-MM-DD` to `DD.MM.YY` and back, without the browser time
+  zone.
 - `src/App.tsx` — session check (checking → offline screen or router) and the
   session state (user, sign-out) shared with the routes through
   `src/session.ts`.
@@ -149,6 +152,14 @@ Check the event date helpers the same way (from `frontend/`):
 
 ```bash
 node --input-type=module -e "import * as d from './src/eventDates.ts'; const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error('FAIL', what, JSON.stringify(a)); process.exit(1); } }; const w = d.monthGrid('2026-12')[0]; eq([w[0].iso, w[0].inMonth, w[1].iso, w[1].inMonth], ['2026-11-30', false, '2026-12-01', true], 'grid'); eq(d.monthGrid('2026-12').at(-1).at(-1), { iso: '2027-01-03', day: 3, inMonth: false }, 'grid end'); eq(d.stepMonth('2026-12', 1), '2027-01', 'next'); eq(d.stepMonth('2027-01', -1), '2026-12', 'prev'); for (const m of ['2026-13', '2026-00', 'abc', '', undefined]) eq(d.parseMonth(m), null, 'month ' + m); eq(d.parseMonth('2026-12'), '2026-12', 'month ok'); eq(d.formatDate('2026-12-11'), 'Fri 11 Dec 2026', 'date'); eq(d.formatDate('2026-12-12'), 'Sat 12 Dec 2026', 'date'); eq(d.formatDate('2026-09-07'), 'Mon 7 Sep 2026', 'sep'); eq(d.formatShortDate('2026-12-13'), 'Sun 13 Dec', 'short'); eq(d.nextDay('2026-12-31'), '2027-01-01', 'year end'); eq(d.nextDay('2028-02-28'), '2028-02-29', 'leap'); eq(d.nextDay('2027-02-28'), '2027-03-01', 'non-leap'); eq(d.monthBounds('2028-02'), { first: '2028-02-01', last: '2028-02-29' }, 'bounds'); eq(d.parseIsoDate('2026-02-30'), null, 'bad date'); eq(d.formatTimeRange('23:00:00', '05:00:00'), '23:00 – 05:00', 'range'); eq(d.formatTimeRange('23:00', null), 'from 23:00', 'open'); console.log('ok');"
+```
+
+It prints `ok`.
+
+Check the invoice date helpers the same way (from `frontend/`):
+
+```bash
+node --input-type=module -e "import { formatInvoiceDate as f, parseInvoiceDate as p } from './src/invoiceDates.ts'; const eq = (a, b, what) => { if (a !== b) { console.error('FAIL', what, JSON.stringify(a)); process.exit(1); } }; eq(f('2026-11-04'), '04.11.26', 'format'); eq(f('2026-02-30'), null, 'bad iso'); eq(f('04.11.26'), null, 'not iso'); for (const t of ['04.11.26', '4.11.2026', ' 04.11.26 ', '04. 11. 26']) eq(p(t), '2026-11-04', 'parse ' + t); eq(p('4.1.26'), '2026-01-04', 'single digits'); for (const t of ['31.02.26', '4/11/26', '04.11.026', '04.11.20260', '', 'abc', '2026-11-04']) eq(p(t), null, 'reject ' + t); console.log('ok');"
 ```
 
 It prints `ok`.

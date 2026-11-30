@@ -1,5 +1,6 @@
 # Invoice service — API + pipeline tests against a temporary SQLite store.
 
+import datetime as dt
 import os
 import time
 from pathlib import Path
@@ -101,6 +102,22 @@ def test_queue_lists_open_invoices_attention_first(
     assert ready["missing_fields"] == []
     assert ready["suggestions"]["supplier"] == "Musterveu GmbH"
     assert ready["suggestions"]["gross"] == "1190.00"
+
+
+def test_queue_and_detail_return_iso_date_suggestions(
+    client: TestClient, db: Session
+) -> None:
+    run_fixture_ingest(db)
+    items = client.get("/api/v1/queue", headers=_auth()).json()["items"]
+    by_supplier = {item["suggestions"].get("supplier"): item for item in items}
+    musterveu = by_supplier["Musterveu GmbH"]
+    assert musterveu["suggestions"]["invoice_date"] == "2026-11-04"
+    detail = client.get(f"/api/v1/queue/{musterveu['id']}", headers=_auth()).json()
+    assert detail["suggestions"]["invoice_date"] == "2026-11-04"
+    # An ISO due date in the document comes back unchanged.
+    assert by_supplier["Licht & Ton Events KG"]["suggestions"]["due_date"] == (
+        "2026-11-16"
+    )
 
 
 def test_oversized_capture_is_rejected_before_storage(
@@ -390,6 +407,66 @@ def test_confirm_without_required_fields_is_422(
     assert response.json()["detail"] == (
         "Required before confirming: supplier, invoice_date"
     )
+
+
+def test_confirm_with_iso_dates_stores_dates(client: TestClient, db: Session) -> None:
+    run_fixture_ingest(db)
+    target = _first_queue_item(client)
+    response = client.post(
+        f"/api/v1/queue/{target['id']}/confirm",
+        headers=_auth(),
+        json={
+            **VALID_REVIEW,
+            "invoice_date": " 2026-11-04 ",
+            "due_date": "2026-11-19",
+        },
+    )
+    assert response.status_code == 200
+    db.expire_all()
+    invoice = db.get(Invoice, target["id"])
+    assert invoice.invoice_date_final == dt.date(2026, 11, 4)
+    assert invoice.due_date_final == dt.date(2026, 11, 19)
+
+
+def test_confirm_treats_a_blank_due_date_as_absent(
+    client: TestClient, db: Session
+) -> None:
+    run_fixture_ingest(db)
+    target = _first_queue_item(client)
+    response = client.post(
+        f"/api/v1/queue/{target['id']}/confirm",
+        headers=_auth(),
+        json={**VALID_REVIEW, "due_date": "  "},
+    )
+    assert response.status_code == 200
+    db.expire_all()
+    assert db.get(Invoice, target["id"]).due_date_final is None
+
+
+@pytest.mark.parametrize(
+    "dates",
+    [
+        {"invoice_date": "04.11.26"},
+        {"invoice_date": "2026-02-30"},
+        {"invoice_date": 20261104},
+        {"invoice_date": "2026-11-04T00:00:00"},
+        {"due_date": "31.02.2026"},
+        {"due_date": "2026-11-4"},
+    ],
+)
+def test_confirm_rejects_non_iso_dates(
+    client: TestClient, db: Session, dates: dict
+) -> None:
+    run_fixture_ingest(db)
+    target = _first_queue_item(client)
+    response = client.post(
+        f"/api/v1/queue/{target['id']}/confirm",
+        headers=_auth(),
+        json={**VALID_REVIEW, **dates},
+    )
+    assert response.status_code == 422
+    db.expire_all()
+    assert db.get(Invoice, target["id"]).status != "confirmed"
 
 
 def test_confirm_after_reject_is_409(client: TestClient, db: Session) -> None:

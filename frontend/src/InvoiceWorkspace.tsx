@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { parseAmount } from './amounts';
 import { ApiError, request } from './api';
+import { formatInvoiceDate, parseInvoiceDate } from './invoiceDates';
 
 type Invoice = {
   id: number;
@@ -34,6 +35,7 @@ type Props = {
 };
 
 const amountFields = new Set(['net', 'vat', 'gross']);
+const dateFields = new Set(['invoice_date', 'due_date']);
 
 const fieldLabels: Record<string, string> = Object.fromEntries(reviewFields);
 
@@ -60,6 +62,7 @@ export function InvoiceWorkspace({ onAuthProblem }: Props) {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [selected, setSelected] = useState<InvoiceDetail | null>(null);
   const [values, setValues] = useState<ReviewValues>({});
+  const [invalidDates, setInvalidDates] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState('Loading review queue…');
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -108,10 +111,14 @@ export function InvoiceWorkspace({ onAuthProblem }: Props) {
       const nextValues: ReviewValues = {};
       for (const [field] of reviewFields) {
         const value = detail.suggestions[field];
-        nextValues[field] = value === undefined ? '' : String(value);
+        if (value === undefined) nextValues[field] = '';
+        else if (dateFields.has(field))
+          nextValues[field] = formatInvoiceDate(String(value)) ?? '';
+        else nextValues[field] = String(value);
       }
       setSelected(detail);
       setValues(nextValues);
+      setInvalidDates(new Set());
       setMessage(`Reviewing invoice #${id}`);
     } catch (error) {
       fail(error, 'Unable to load invoice');
@@ -122,10 +129,30 @@ export function InvoiceWorkspace({ onAuthProblem }: Props) {
 
   const updateValue = (field: string, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
+    setInvalidDates((current) => {
+      if (!current.has(field)) return current;
+      const next = new Set(current);
+      next.delete(field);
+      return next;
+    });
   };
 
   const reviewInvoice = async (action: 'confirm' | 'reject') => {
     if (!selected) return;
+    if (action === 'confirm') {
+      const invalid = new Set(
+        reviewFields
+          .map(([field]) => field)
+          .filter(
+            (field) =>
+              dateFields.has(field) &&
+              values[field]?.trim() &&
+              parseInvoiceDate(values[field]) === null,
+          ),
+      );
+      setInvalidDates(invalid);
+      if (invalid.size > 0) return;
+    }
     setBusy(true);
     try {
       if (action === 'confirm') {
@@ -133,7 +160,9 @@ export function InvoiceWorkspace({ onAuthProblem }: Props) {
         for (const [field] of reviewFields) {
           const value = values[field]?.trim();
           if (!value) continue;
-          if (amountFields.has(field)) {
+          if (dateFields.has(field)) {
+            payload[field] = parseInvoiceDate(value) as string;
+          } else if (amountFields.has(field)) {
             const parsed = parseAmount(value);
             if (parsed === null) {
               setMessage(
@@ -232,26 +261,39 @@ export function InvoiceWorkspace({ onAuthProblem }: Props) {
           </div>
           <div className="review-grid">
             {reviewFields.map(([field, label]) => (
-              <label
+              // A div, not a wrapping label, so the inline error stays out of
+              // the input's accessible name.
+              <div
                 className={`field ${field === 'description' ? 'wide-field' : ''}`}
                 key={field}
               >
-                {label}
+                <label htmlFor={`review-${field}`}>{label}</label>
                 {field === 'description' ? (
                   <textarea
+                    id={`review-${field}`}
                     className="input"
                     value={values[field] ?? ''}
                     onChange={(event) => updateValue(field, event.target.value)}
                   />
                 ) : (
                   <input
+                    id={`review-${field}`}
                     className={`input ${amountFields.has(field) ? 'numeric' : ''}`}
                     inputMode={amountFields.has(field) ? 'decimal' : undefined}
                     value={values[field] ?? ''}
+                    aria-invalid={invalidDates.has(field) ? 'true' : undefined}
+                    aria-describedby={
+                      invalidDates.has(field) ? `${field}-error` : undefined
+                    }
                     onChange={(event) => updateValue(field, event.target.value)}
                   />
                 )}
-              </label>
+                {invalidDates.has(field) && (
+                  <span className="field-error" id={`${field}-error`}>
+                    Use DD.MM.YY
+                  </span>
+                )}
+              </div>
             ))}
           </div>
           <details className="source-text">

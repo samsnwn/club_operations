@@ -124,7 +124,11 @@ Ingestion marks an invoice `needs_attention` when extraction did not suggest
 every required field (`supplier`, `invoice_date`, `gross`) and
 `pending_review` otherwise; queue items list them in `missing_fields`.
 Amounts that do not parse as `1.234,56` (at most 10 integer digits) are
-dropped rather than suggested. `GET /api/v1/queue` returns open invoices only
+dropped rather than suggested. Dates are suggested as real dates when they
+parse as German `D.M.YY` or `D.M.YYYY` (one or two digits for day and month,
+optional spaces after the dots, a two-digit year means 20YY) or ISO
+`YYYY-MM-DD`; any other text, or an impossible date such as `31.02.2026`, is
+dropped like an amount. `GET /api/v1/queue` returns open invoices only
 (both statuses; it takes no `status` parameter), needs attention first, then
 oldest first. Terms are defined in the root `GLOSSARY.md`.
 
@@ -132,7 +136,13 @@ Confirm and reject are only accepted while an invoice is open
 (`pending_review` or `needs_attention`); any later attempt returns 409, so a rejected invoice cannot
 be confirmed and two reviewers cannot both decide the same invoice. Confirm
 requires `supplier`, `invoice_date` and `gross` (422 otherwise) — a confirmed
-row is export-eligible and must never be blank. Only one import runs at a
+row is export-eligible and must never be blank. Dates travel as ISO
+`YYYY-MM-DD` in both directions: queue items carry ISO suggestions, and
+confirm returns 422 for `invoice_date` or `due_date` in any other format
+(a blank value counts as absent). Migration `f0c494ed1aba`, which turned the
+date columns from text into dates, aborts without changing anything when a
+confirmed invoice has a final date that won't parse, naming the invoice; fix
+that row and rerun it. Only one import runs at a
 time; a second request while one is in progress returns 409.
 
 ## Reviewer attribution

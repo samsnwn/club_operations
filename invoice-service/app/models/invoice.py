@@ -5,11 +5,11 @@ review rules (statuses, required fields, suggestions) live in
 `app.review.lifecycle`, the only module that writes `status`.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from sqlalchemy import DateTime, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import Date, DateTime, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -38,8 +38,8 @@ class Invoice(Base):
     # Suggestions from extraction (never authoritative until confirmed)
     supplier_suggested: Mapped[str | None] = mapped_column(String(255))
     invoice_number_suggested: Mapped[str | None] = mapped_column(String(64))
-    invoice_date_suggested: Mapped[str | None] = mapped_column(String(32))
-    due_date_suggested: Mapped[str | None] = mapped_column(String(32))
+    invoice_date_suggested: Mapped[date | None] = mapped_column(Date)
+    due_date_suggested: Mapped[date | None] = mapped_column(Date)
     net_suggested: Mapped[Decimal | None] = mapped_column(Money)
     vat_suggested: Mapped[Decimal | None] = mapped_column(Money)
     gross_suggested: Mapped[Decimal | None] = mapped_column(Money)
@@ -49,8 +49,8 @@ class Invoice(Base):
     # Final reviewed values (corrections allowed before confirm).
     supplier_final: Mapped[str | None] = mapped_column(String(255))
     invoice_number_final: Mapped[str | None] = mapped_column(String(64))
-    invoice_date_final: Mapped[str | None] = mapped_column(String(32))
-    due_date_final: Mapped[str | None] = mapped_column(String(32))
+    invoice_date_final: Mapped[date | None] = mapped_column(Date)
+    due_date_final: Mapped[date | None] = mapped_column(Date)
     net_final: Mapped[Decimal | None] = mapped_column(Money)
     vat_final: Mapped[Decimal | None] = mapped_column(Money)
     gross_final: Mapped[Decimal | None] = mapped_column(Money)
