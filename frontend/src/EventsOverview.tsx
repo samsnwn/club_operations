@@ -32,8 +32,11 @@ type Props = {
 
 type Loaded = { key: string; events: Event[] } | { key: string; error: string };
 
+// Shared with the dashboard's Events box. Exporting a hook from a component
+// file makes edits here reload instead of hot-swapping, which is fine.
 /** Loads events tagged with `key`; answers for an older key are dropped. */
-function useEvents(
+// eslint-disable-next-line react-refresh/only-export-components
+export function useEvents(
   key: string,
   load: () => Promise<Event[]>,
   onAuthProblem: () => void,

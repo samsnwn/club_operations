@@ -39,14 +39,22 @@ export function AppShell() {
     <div className="app-shell">
       {!online && <OfflineBar />}
       <Sign className="app-sign">
-        <div className="app-sign-brand">
+        <Link to="/" className="app-sign-brand text-inherit no-underline">
           <Crest />
           <div>
             <Wordmark className="app-sign-wordmark" />
             <span className="app-sign-tagline">Club operations</span>
           </div>
-        </div>
+        </Link>
         <nav className="nav-tabs app-nav" aria-label="Sections">
+          <Link
+            to="/"
+            className="nav-tab"
+            activeProps={activeTab}
+            activeOptions={{ exact: true }}
+          >
+            Home
+          </Link>
           {can(user, 'events.view') && (
             <Link to="/events" className="nav-tab" activeProps={activeTab}>
               Events
