@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_v1_router
 from app.core.config import get_settings
+from app.core.errors import CodedHTTPException, coded_http_exception_handler
 
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
@@ -43,6 +44,7 @@ def create_app() -> FastAPI:
                     )
         return await call_next(request)
 
+    api.add_exception_handler(CodedHTTPException, coded_http_exception_handler)
     api.include_router(api_v1_router, prefix=settings.api_v1_prefix)
     return api
 
