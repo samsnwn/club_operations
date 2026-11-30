@@ -11,6 +11,8 @@ import { useEffect, useState } from 'react';
 
 import { can } from './auth';
 import { ChangePassword } from './ChangePassword';
+// The extension keeps case-insensitive file systems from resolving dashboard.ts.
+import { Dashboard } from './Dashboard.tsx';
 import { EventDetail, LoadEvent } from './EventDetail';
 import { EventForm } from './EventForm';
 import { EventsOverview } from './EventsOverview';
@@ -33,6 +35,14 @@ export function LoginScreen() {
         </p>
       )}
     </main>
+  );
+}
+
+export function DashboardScreen() {
+  const { user, onAuthProblem } = useSession();
+  if (!user) return null;
+  return (
+    <Dashboard permissions={user.permissions} onAuthProblem={onAuthProblem} />
   );
 }
 
