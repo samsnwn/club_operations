@@ -7,6 +7,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 ## [2026-11-30]
 
 ### Changed
+- Invoice dates are real dates (#29). `parse_date` in
+  `invoice-service/app/review/lifecycle.py` accepts German dates (`4.11.2026`,
+  `04.11.26`, `04. 11. 26`; a two-digit year is 20YY) and ISO `YYYY-MM-DD`;
+  anything else, impossible dates included, is dropped like an unparsable
+  amount. Migration `f0c494ed1aba` turns `invoice_date_*` and `due_date_*`
+  into `Date` columns, converts existing rows (values that won't parse become
+  NULL), re-triages open invoices, and aborts naming the invoice when a
+  confirmed final date won't parse. The queue API returns ISO dates and
+  confirm accepts only ISO `YYYY-MM-DD` (422 otherwise). The review screen
+  shows dates as DD.MM.YY, posts ISO and shows "Use DD.MM.YY" under a date it
+  can't read (new `src/invoiceDates.ts` with a Node check, `.field-error`
+  style). New `invoice-service/tests/test_migrations.py`. The accounting
+  sheet's date format stays open.
 - Invoice review lifecycle in one module (#26).
   `invoice-service/app/review/lifecycle.py` now owns the review rules that
   were spread across the model, routes, pipeline, extraction, digest and
