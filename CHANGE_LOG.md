@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 ## [2026-11-30]
 
 ### Changed
+- German due-date label also matches the ASCII spelling (#31). The pattern
+  in `invoice-service/app/extraction/fields.py` now recognises "Fällig",
+  "Faellig" and "Fallig", each with or without "keitsdatum", and accepts an
+  ISO date as well as a German one, like the English "Due" pattern. The
+  result is still only a suggestion until a reviewer confirms it. New unit
+  tests in `test_fields.py`; the Musterveu fixture now gets a due date.
 - Invoice dates are real dates (#29). `parse_date` in
   `invoice-service/app/review/lifecycle.py` accepts German dates (`4.11.2026`,
   `04.11.26`, `04. 11. 26`; a two-digit year is 20YY) and ISO `YYYY-MM-DD`;

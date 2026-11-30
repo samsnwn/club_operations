@@ -114,6 +114,8 @@ def test_queue_and_detail_return_iso_date_suggestions(
     assert musterveu["suggestions"]["invoice_date"] == "2026-11-04"
     detail = client.get(f"/api/v1/queue/{musterveu['id']}", headers=_auth()).json()
     assert detail["suggestions"]["invoice_date"] == "2026-11-04"
+    # The ASCII "Faelligkeitsdatum" label yields a due date too.
+    assert musterveu["suggestions"]["due_date"] == "2026-11-19"
     # An ISO due date in the document comes back unchanged.
     assert by_supplier["Licht & Ton Events KG"]["suggestions"]["due_date"] == (
         "2026-11-16"

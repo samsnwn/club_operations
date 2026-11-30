@@ -20,7 +20,7 @@ _PATTERNS: Final = (
     ("invoice_number", r"Rechnung(?:s-)?(?:nummer|Nr\.?)[:\s]*([A-Za-z0-9/\-]{2,24})"),
     ("invoice_number", r"Invoice(?: number| no\.?)[:\s]*([A-Za-z0-9/\-]{2,24})"),
     ("invoice_date", rf"Rechnungsdatum[:\s]*({_DATE}|{_ISO_DATE})"),
-    ("due_date", rf"F[aä]llig(?:keitsdatum)?[:\s]*({_DATE})"),
+    ("due_date", rf"F(?:ä|ae|a)llig(?:keitsdatum)?[:\s]*({_DATE}|{_ISO_DATE})"),
     ("due_date", rf"Due(?: date)?[:\s]*({_DATE}|{_ISO_DATE})"),
     ("gross", rf"Betrag[:\s]*{_AMOUNT}"),
     ("gross", rf"Gesamt(?:betrag)?[:\s]*{_AMOUNT}"),
