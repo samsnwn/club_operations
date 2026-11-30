@@ -4,6 +4,26 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project currently has no runtime releases, so entries are dated by change.
 
+## [2026-11-30]
+
+### Added
+- Module dashboard on `/` (#21). Every signed-in user lands on a launcher:
+  live boxes picked by permission (Events, Invoices, Staff accounts,
+  Account), then four greyed-out, non-interactive Coming soon boxes
+  (Promoter submissions, Shifts, Stock, Documents). The Events box shows the
+  next not-cancelled event and the upcoming count from
+  `GET /api/v1/events/upcoming`, "No upcoming events", or "Couldn't load the
+  next event". Two columns on phones, three from 640 px, four from 1024 px
+  with Events spanning 2×2. The box list and next-event logic live in the
+  dependency-free `src/dashboard.ts`, with a Node check in
+  `frontend/README.md`. Pending hand checks: 375, 768 and 1280 px in both
+  themes, as owner and as staff, on the Docker stack and a real phone.
+
+### Changed
+- `/` no longer redirects by role: it renders the dashboard, so route guards
+  that send users to `/` now show it. A Home tab comes first in the
+  navigation and the Blue Velvet wordmark links to `/`.
+
 ## [2026-11-28]
 
 ### Added

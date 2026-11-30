@@ -3,8 +3,8 @@
 React + TypeScript + Vite PWA (pnpm) for the Club Operations Platform. It is
 currently the **Phase 0.5 frontend**: internal sign-in, staff-account
 management, the invoice review workspace and the events screens (upcoming
-list, month view, detail and create/edit form). No other platform modules
-(dashboard, promoter form, mobile stock counts) exist yet.
+list, month view, detail and create/edit form) and the module dashboard on
+`/`. No other platform modules (promoter form, mobile stock counts) exist yet.
 
 ## Run
 
@@ -70,8 +70,12 @@ system font.
   `?redirect=` value after sign-in.
 - `src/AppShell.tsx` — signed-in layout: forced password change, or the header,
   nav tabs and page header around the current screen.
-- `src/screens.tsx` — the route screens (login, invoices, staff, events,
-  account, password, not found).
+- `src/screens.tsx` — the route screens (login, dashboard, invoices, staff,
+  events, account, password, not found).
+- `src/Dashboard.tsx` — `/`: the module boxes and the Events box's next
+  event.
+- `src/dashboard.ts` — dependency-free box list (by permission) and
+  next-event logic for the dashboard.
 - `src/EventsOverview.tsx` — `/events`: List / Month toggle, upcoming list and
   month grid.
 - `src/EventDetail.tsx` — event detail, the shared loader for `$eventId`
@@ -94,7 +98,7 @@ system font.
 | Path                | Who                 | Screen                                                         |
 | ------------------- | ------------------- | -------------------------------------------------------------- |
 | `/login`            | Signed out          | Sign in                                                        |
-| `/`                 | Signed in           | `/invoices` with `invoices.review`, else `/events` with `events.view`, otherwise `/account` |
+| `/`                 | Signed in           | Module dashboard                                               |
 | `/invoices`         | `invoices.review`   | Invoice review                                                 |
 | `/events`           | `events.view`       | Events: `?view=list` (default) or `?view=month&month=YYYY-MM`  |
 | `/events/new`       | `events.edit`       | New event                                                      |
@@ -111,10 +115,8 @@ back gesture never lands on a redirecting entry):
 - Signed out on any signed-in route → `/login?redirect=<path and query>`.
 - Without `invoices.review` on `/invoices`, without `staff.manage` on
   `/staff`, without `events.view` on `/events…`, or without `events.edit` on
-  `/events/new` and `/events/$eventId/edit` → `/` (which sends staff on to
-  `/events`); those screens never render.
-- `/` → `/invoices` with `invoices.review`, otherwise `/events` with
-  `events.view`, otherwise `/account`.
+  `/events/new` and `/events/$eventId/edit` → `/`; those screens never
+  render.
 - `/events` with a missing or invalid `view` or `month` shows the list and the
   current month (no error).
 - Signed in on `/login` → the `redirect` value when `safeRedirect` accepts it,
@@ -151,6 +153,15 @@ node --input-type=module -e "import * as d from './src/eventDates.ts'; const eq 
 
 It prints `ok`.
 
+Check the dashboard boxes and next-event logic the same way (from
+`frontend/`):
+
+```bash
+node --input-type=module -e "import * as d from './src/dashboard.ts'; const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error('FAIL', what, JSON.stringify(a)); process.exit(1); } }; const t = (p) => d.liveBoxesFor(p).map((b) => b.title); eq(t(['events.view', 'events.view_drafts', 'events.edit', 'invoices.review', 'staff.manage']), ['Events', 'Invoices', 'Staff accounts', 'Account'], 'owner'); eq(t(['events.view']), ['Events', 'Account'], 'staff'); eq(t([]), ['Account'], 'none'); const e = (id, status) => ({ id, status }); const r = d.nextEvent([e(1, 'cancelled'), e(2, 'confirmed'), e(3, 'draft'), e(4, 'cancelled')]); eq([r.next && r.next.id, r.count], [2, 2], 'skip cancelled'); eq(d.nextEvent([]), { next: null, count: 0 }, 'empty'); eq(d.nextEvent([e(1, 'cancelled')]), { next: null, count: 0 }, 'all cancelled'); eq(d.COMING_SOON_BOXES.map((b) => b.title), ['Promoter submissions', 'Shifts', 'Stock', 'Documents'], 'coming soon'); console.log('ok');"
+```
+
+It prints `ok`.
+
 ## Styling
 
 Follow [`../docs/design-system.md`](../docs/design-system.md). Compose screens
@@ -165,10 +176,12 @@ desktop widths. Fonts are bundled via Fontsource; do not add a font CDN.
   re-run whenever the signed-in user changes.
 - `owner` and `admin` see the invoice workspace, staff panel and events
   (including drafts, New and Edit).
+- Everyone lands on the module dashboard at `/`, which shows only the boxes
+  their permissions allow, plus the Coming soon boxes.
 - `staff` see the events list, month view and detail (no drafts, no New or
-  Edit) and can change their own password; they land on `/events` and are
-  redirected there from `/invoices`, `/staff` and the event form routes, so
-  they never receive invoice data.
+  Edit) and can change their own password; they are redirected to `/` from
+  `/invoices`, `/staff` and the event form routes, so they never receive
+  invoice data.
 - Accounts flagged `must_change_password` are forced through
   `ChangePassword` at any URL; after the change the URL renders normally.
 - Expired/invalid sessions return to `/login?redirect=<current page>`.

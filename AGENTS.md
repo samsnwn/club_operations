@@ -10,7 +10,7 @@ The full product plan lives in [`PLAN.md`](PLAN.md), which is **gitignored and e
 
 ## Current stage — read before writing code
 
-- The repository holds a working **Phase 0.5 invoice review demo**: `frontend/` (React + TypeScript + Vite PWA, pnpm) with login, forced password change, staff management and invoice review; `backend/` (FastAPI, uv) with health, self-managed auth/users and the invoice facade; `invoice-service/` (FastAPI, uv, own SQLite) with drop-folder ingestion, Tesseract OCR, extraction and the review queue. `infra/docker-compose.yml` runs all three in development.
+- The repository holds a working **Phase 0.5 invoice review demo**: `frontend/` (React + TypeScript + Vite PWA, pnpm) with login, forced password change, staff management, invoice review, the events screens (upcoming list, month view, detail, create/edit form) and the module dashboard on `/` (live boxes by permission plus greyed-out Coming soon boxes); `backend/` (FastAPI, uv) with health, self-managed auth/users with named permissions, the invoice facade and the events API; `invoice-service/` (FastAPI, uv, own SQLite) with drop-folder ingestion, Tesseract OCR, extraction and the review queue. `infra/docker-compose.yml` runs all three in development.
 - **Delivered vs. not delivered.** Import from the owner's Google Drive invoice folder (read-only service account; the local inbox `data/inbox/` stands in when Drive is not configured), extraction, review (confirm/correct/reject) and reviewer attribution are implemented; Drive import has not yet been verified against a real folder. **Email ingestion is not planned for Phase 0.5** (owner decision 2026-11-23), **the scheduled catch-up run is not started**, and **the Google Sheets export is a stub** (feature-flagged off; raises when enabled). The digest email can be built but is never sent automatically. Never describe these as delivered in docs or UI copy.
 - **Domain language.** Invoice-ingestion terms (capture, suggestion, required fields, needs attention, open, classification) are defined in [`GLOSSARY.md`](GLOSSARY.md); use them in code and docs.
 - **Invoice-service auth.** A single internal token (constant-time comparison) plus `X-Reviewer` is the only credential path; the legacy per-user token fallback is removed. The service refuses the known development token outside `INVOICE_ENVIRONMENT=development`, and its dev port is loopback-only. Production must use a unique token and keep `:8081` internal.
@@ -29,8 +29,8 @@ The full product plan lives in [`PLAN.md`](PLAN.md), which is **gitignored and e
 ## Repository layout
 
 ```
-frontend/   React + TypeScript + Vite PWA (auth, staff panel, invoice review; no platform modules yet)
-backend/    FastAPI backend, /api/v1 (health, auth/users, invoice facade; no domain modules yet)
+frontend/   React + TypeScript + Vite PWA (auth, staff panel, invoice review, events screens, module dashboard)
+backend/    FastAPI backend, /api/v1 (health, auth/users, invoice facade, events)
 invoice-service/  Phase 0.5 invoice service (FastAPI + SQLite; Drive invoice folder + local inbox ingestion and review queue wired; Sheets export stubbed; scheduler not started)
 infra/      Docker Compose dev stack (Caddy dev HTTPS :443, loopback-only backend :8080, frontend :5173, invoice-service :8081); production overrides to come
 factory/    software factory: checks.sh, config, job/gate/route scripts, dashboard (jobs/ is gitignored runtime state)
