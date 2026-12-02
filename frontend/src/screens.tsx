@@ -106,32 +106,6 @@ export function EditEventScreen() {
   );
 }
 
-export function AccountScreen() {
-  const { user } = useSession();
-  return (
-    <section className="empty-state" aria-label="Your account">
-      {can(user, 'events.view') ? (
-        <>
-          <h2>Your account can see Events.</h2>
-          <p>
-            Open the Events tab for upcoming events and the calendar. Invoice
-            review is limited to owners and administrators. You can change your
-            password or sign out above.
-          </p>
-        </>
-      ) : (
-        <>
-          <h2>No sections are assigned to your account yet.</h2>
-          <p>
-            Invoice review is limited to owners and administrators. You can
-            change your password or sign out above.
-          </p>
-        </>
-      )}
-    </section>
-  );
-}
-
 export function PasswordScreen() {
   const { user, setUser, signOut } = useSession();
   const navigate = useNavigate();

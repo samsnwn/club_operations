@@ -5,13 +5,14 @@ import pytest
 from app.auth.dependencies import require_permission
 from app.auth.permissions import PERMISSIONS, has_permission, permissions_for
 
-ALL_PERMISSIONS = [
+ADMIN_PERMISSIONS = [
     "events.edit",
     "events.view",
     "events.view_drafts",
     "invoices.review",
     "staff.manage",
 ]
+OWNER_PERMISSIONS = [*ADMIN_PERMISSIONS, "staff.manage_privileged"]
 
 
 def test_permission_map_is_exact() -> None:
@@ -21,14 +22,15 @@ def test_permission_map_is_exact() -> None:
         "events.edit": {"owner", "admin"},
         "invoices.review": {"owner", "admin"},
         "staff.manage": {"owner", "admin"},
+        "staff.manage_privileged": {"owner"},
     }
 
 
 @pytest.mark.parametrize(
     ("role", "expected"),
     [
-        ("owner", ALL_PERMISSIONS),
-        ("admin", ALL_PERMISSIONS),
+        ("owner", OWNER_PERMISSIONS),
+        ("admin", ADMIN_PERMISSIONS),
         ("staff", ["events.view"]),
         ("guest", []),
     ],

@@ -1,10 +1,11 @@
 import { Link } from '@tanstack/react-router';
 
 import type { Permission } from './auth';
-import { COMING_SOON_BOXES, liveBoxesFor, nextEvent } from './dashboard';
+import { nextEvent } from './dashboard';
 import { formatDate, formatTimeRange } from './eventDates';
 import { listUpcomingEvents } from './events';
 import { useEvents } from './EventsOverview';
+import { COMING_SOON_BOXES, modulesFor } from './modules';
 
 type Props = {
   permissions: readonly Permission[];
@@ -17,20 +18,22 @@ export function Dashboard({ permissions }: Props) {
       aria-label="Modules"
       className="m-0 grid list-none grid-cols-2 gap-3 p-0 wrap-anywhere sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
     >
-      {liveBoxesFor(permissions).map((box) => (
+      {modulesFor(permissions).map((module) => (
         <li
-          key={box.key}
+          key={module.key}
           className={
-            box.key === 'events' ? 'lg:col-span-2 lg:row-span-2' : undefined
+            module.key === 'events' ? 'lg:col-span-2 lg:row-span-2' : undefined
           }
         >
           <Link
-            to={box.path}
+            to={module.path}
             className="card card-interactive flex h-full flex-col gap-2 p-4 text-fg no-underline sm:p-6"
           >
-            <h2 className="text-lg">{box.title}</h2>
-            <span className="text-sm text-fg-muted">{box.description}</span>
-            {box.key === 'events' && <NextEvent />}
+            <h2 className="text-lg">{module.boxTitle}</h2>
+            <span className="text-sm text-fg-muted">
+              {module.boxDescription}
+            </span>
+            {module.key === 'events' && <NextEvent />}
           </Link>
         </li>
       ))}

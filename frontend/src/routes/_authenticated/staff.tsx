@@ -1,15 +1,11 @@
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 
-import { can } from '../../auth';
 import { StaffScreen } from '../../screens';
+import { requirePermission } from '../-requirePermission';
 
 // Users without `staff.manage` never render this screen, even by typed URL.
 export const Route = createFileRoute('/_authenticated/staff')({
-  beforeLoad: ({ context }) => {
-    if (!can(context.user, 'staff.manage')) {
-      throw redirect({ to: '/', replace: true });
-    }
-  },
+  beforeLoad: requirePermission('staff.manage'),
   staticData: {
     title: 'Internal accounts',
     description: 'Create staff accounts and manage access.',

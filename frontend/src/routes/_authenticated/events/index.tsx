@@ -1,21 +1,16 @@
 import {
   createFileRoute,
-  redirect,
   type SearchSchemaInput,
 } from '@tanstack/react-router';
 
-import { can } from '../../../auth';
 import { monthOf, parseMonth, todayIso } from '../../../eventDates';
 import { EventsScreen } from '../../../screens';
+import { requirePermission } from '../../-requirePermission';
 
 type EventsSearch = { view: 'list' | 'month'; month: string };
 
 export const Route = createFileRoute('/_authenticated/events/')({
-  beforeLoad: ({ context }) => {
-    if (!can(context.user, 'events.view')) {
-      throw redirect({ to: '/', replace: true });
-    }
-  },
+  beforeLoad: requirePermission('events.view'),
   // Both params are optional in links; missing or invalid values fall back
   // to the list and the current month.
   validateSearch: (

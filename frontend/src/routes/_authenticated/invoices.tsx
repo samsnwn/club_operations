@@ -1,15 +1,11 @@
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 
-import { can } from '../../auth';
 import { InvoiceWorkspace } from '../../InvoiceWorkspace';
+import { requirePermission } from '../-requirePermission';
 
 // Users without `invoices.review` never render this screen, even by typed URL.
 export const Route = createFileRoute('/_authenticated/invoices')({
-  beforeLoad: ({ context }) => {
-    if (!can(context.user, 'invoices.review')) {
-      throw redirect({ to: '/', replace: true });
-    }
-  },
+  beforeLoad: requirePermission('invoices.review'),
   staticData: {
     title: 'Invoice review',
     description:

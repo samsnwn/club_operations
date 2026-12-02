@@ -14,7 +14,6 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedInvoicesRouteImport } from './routes/_authenticated/invoices'
 import { Route as AuthenticatedStaffRouteImport } from './routes/_authenticated/staff'
-import { Route as AuthenticatedAccountIndexRouteImport } from './routes/_authenticated/account/index'
 import { Route as AuthenticatedAccountPasswordRouteImport } from './routes/_authenticated/account/password'
 import { Route as AuthenticatedEventsIndexRouteImport } from './routes/_authenticated/events/index'
 import { Route as AuthenticatedEventsNewRouteImport } from './routes/_authenticated/events/new'
@@ -45,12 +44,6 @@ const AuthenticatedStaffRoute = AuthenticatedStaffRouteImport.update({
   path: '/staff',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedAccountIndexRoute =
-  AuthenticatedAccountIndexRouteImport.update({
-    id: '/account/',
-    path: '/account/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedAccountPasswordRoute =
   AuthenticatedAccountPasswordRouteImport.update({
     id: '/account/password',
@@ -88,7 +81,6 @@ export interface FileRoutesByFullPath {
   '/staff': typeof AuthenticatedStaffRoute
   '/account/password': typeof AuthenticatedAccountPasswordRoute
   '/events/new': typeof AuthenticatedEventsNewRoute
-  '/account/': typeof AuthenticatedAccountIndexRoute
   '/events/': typeof AuthenticatedEventsIndexRoute
   '/events/$eventId/edit': typeof AuthenticatedEventsEventIdEditRoute
   '/events/$eventId/': typeof AuthenticatedEventsEventIdIndexRoute
@@ -100,7 +92,6 @@ export interface FileRoutesByTo {
   '/': typeof AuthenticatedIndexRoute
   '/account/password': typeof AuthenticatedAccountPasswordRoute
   '/events/new': typeof AuthenticatedEventsNewRoute
-  '/account': typeof AuthenticatedAccountIndexRoute
   '/events': typeof AuthenticatedEventsIndexRoute
   '/events/$eventId/edit': typeof AuthenticatedEventsEventIdEditRoute
   '/events/$eventId': typeof AuthenticatedEventsEventIdIndexRoute
@@ -114,7 +105,6 @@ export interface FileRoutesById {
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/account/password': typeof AuthenticatedAccountPasswordRoute
   '/_authenticated/events/new': typeof AuthenticatedEventsNewRoute
-  '/_authenticated/account/': typeof AuthenticatedAccountIndexRoute
   '/_authenticated/events/': typeof AuthenticatedEventsIndexRoute
   '/_authenticated/events/$eventId/edit': typeof AuthenticatedEventsEventIdEditRoute
   '/_authenticated/events/$eventId/': typeof AuthenticatedEventsEventIdIndexRoute
@@ -128,7 +118,6 @@ export interface FileRouteTypes {
     | '/staff'
     | '/account/password'
     | '/events/new'
-    | '/account/'
     | '/events/'
     | '/events/$eventId/edit'
     | '/events/$eventId/'
@@ -140,7 +129,6 @@ export interface FileRouteTypes {
     | '/'
     | '/account/password'
     | '/events/new'
-    | '/account'
     | '/events'
     | '/events/$eventId/edit'
     | '/events/$eventId'
@@ -153,7 +141,6 @@ export interface FileRouteTypes {
     | '/_authenticated/'
     | '/_authenticated/account/password'
     | '/_authenticated/events/new'
-    | '/_authenticated/account/'
     | '/_authenticated/events/'
     | '/_authenticated/events/$eventId/edit'
     | '/_authenticated/events/$eventId/'
@@ -201,13 +188,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStaffRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/account/': {
-      id: '/_authenticated/account/'
-      path: '/account'
-      fullPath: '/account/'
-      preLoaderRoute: typeof AuthenticatedAccountIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/account/password': {
       id: '/_authenticated/account/password'
       path: '/account/password'
@@ -252,7 +232,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAccountPasswordRoute: typeof AuthenticatedAccountPasswordRoute
   AuthenticatedEventsNewRoute: typeof AuthenticatedEventsNewRoute
-  AuthenticatedAccountIndexRoute: typeof AuthenticatedAccountIndexRoute
   AuthenticatedEventsIndexRoute: typeof AuthenticatedEventsIndexRoute
   AuthenticatedEventsEventIdEditRoute: typeof AuthenticatedEventsEventIdEditRoute
   AuthenticatedEventsEventIdIndexRoute: typeof AuthenticatedEventsEventIdIndexRoute
@@ -264,7 +243,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAccountPasswordRoute: AuthenticatedAccountPasswordRoute,
   AuthenticatedEventsNewRoute: AuthenticatedEventsNewRoute,
-  AuthenticatedAccountIndexRoute: AuthenticatedAccountIndexRoute,
   AuthenticatedEventsIndexRoute: AuthenticatedEventsIndexRoute,
   AuthenticatedEventsEventIdEditRoute: AuthenticatedEventsEventIdEditRoute,
   AuthenticatedEventsEventIdIndexRoute: AuthenticatedEventsEventIdIndexRoute,

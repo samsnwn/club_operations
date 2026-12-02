@@ -1,8 +1,8 @@
 import { Link, Outlet, useMatches } from '@tanstack/react-router';
 
-import { can } from './auth';
 import { ChangePassword } from './ChangePassword';
 import { useOnline } from './connectivity';
+import { modulesFor } from './modules';
 import { useSession } from './session';
 import { Crest, Sign, Wordmark } from './ui/Brand';
 import { OfflineBar } from './ui/Offline';
@@ -56,28 +56,16 @@ export function AppShell() {
           >
             Home
           </Link>
-          {can(user, 'events.view') && (
-            <Link to="/events" className="nav-tab" activeProps={activeTab}>
-              Events
+          {modulesFor(user.permissions).map((module) => (
+            <Link
+              key={module.key}
+              to={module.path}
+              className="nav-tab"
+              activeProps={activeTab}
+            >
+              {module.tabLabel}
             </Link>
-          )}
-          {can(user, 'invoices.review') && (
-            <Link to="/invoices" className="nav-tab" activeProps={activeTab}>
-              Invoices
-            </Link>
-          )}
-          {can(user, 'staff.manage') && (
-            <Link to="/staff" className="nav-tab" activeProps={activeTab}>
-              Staff
-            </Link>
-          )}
-          <Link
-            to="/account/password"
-            className="nav-tab"
-            activeProps={activeTab}
-          >
-            Password
-          </Link>
+          ))}
         </nav>
         <div className="app-account">
           <span className="app-account-name">

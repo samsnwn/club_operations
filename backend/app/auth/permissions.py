@@ -10,6 +10,8 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "events.edit": frozenset({"owner", "admin"}),
     "invoices.review": frozenset({"owner", "admin"}),
     "staff.manage": frozenset({"owner", "admin"}),
+    # Manage owner and admin accounts, and assign those roles.
+    "staff.manage_privileged": frozenset({"owner"}),
 }
 
 
