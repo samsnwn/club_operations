@@ -17,7 +17,7 @@ export type LiveBox = {
 export type ComingSoonBox = { title: string; description: string };
 
 /** Live boxes in display order. */
-export const LIVE_BOXES: readonly LiveBox[] = [
+const LIVE_BOXES: readonly LiveBox[] = [
   {
     key: 'events',
     title: 'Events',

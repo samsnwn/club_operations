@@ -58,7 +58,7 @@ export function parseIsoDate(value: string): CalendarDate | null {
   return toIsoDate(fromDayNumber(dayNumber(date))) === value ? date : null;
 }
 
-export function toIsoDate(date: CalendarDate): string {
+function toIsoDate(date: CalendarDate): string {
   return `${pad(date.year, 4)}-${pad(date.month)}-${pad(date.day)}`;
 }
 

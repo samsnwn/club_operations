@@ -15,7 +15,7 @@ export function EventStatusBadge({ status }: { status: EventStatus }) {
   return <span className={statusBadge(status)}>{STATUS_LABELS[status]}</span>;
 }
 
-export function EventNotFound() {
+function EventNotFound() {
   return (
     <section className="empty-state" aria-label="Event not found">
       <h2>Event not found</h2>
