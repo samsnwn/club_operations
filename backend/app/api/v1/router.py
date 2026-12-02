@@ -11,6 +11,6 @@ api_v1_router.include_router(health.router)
 api_v1_router.include_router(auth.router)
 api_v1_router.include_router(user_routes.router)
 api_v1_router.include_router(events.router)
-# Invoice routes declare `current_user` themselves so they can forward the
-# reviewer identity; a signed-in user is still required for every one of them.
+# Every invoice route requires the `invoices.review` permission and forwards
+# the signed-in reviewer's identity to the invoice service.
 api_v1_router.include_router(invoices.router)

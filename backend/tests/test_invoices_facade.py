@@ -1,42 +1,53 @@
 # Invoice facade tests against a mocked invoice-service transport.
 #
 # The facade's HTTP layer is exercised through httpx.MockTransport via the
-# `_client()` test seam: request paths, forwarded auth headers, queue merge
-# ordering and error mapping are all asserted against recorded requests.
+# `_client()` test seam: request paths, forwarded auth headers and error
+# translation are all asserted against recorded requests. Every test signs in
+# through the real login flow.
 
 import json
-from collections.abc import Iterator
 from typing import Any
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import sessionmaker
 
 from app.api.v1 import invoices
-from app.auth.dependencies import current_user
+from app.auth.security import hash_password
 from app.core.config import get_settings
-from app.main import app
 from app.models import User
 
-TEST_USER = User(
-    id=1,
-    username="tester",
-    password_hash="unused",
-    role="owner",
-    is_active=True,
-    must_change_password=False,
-)
+PASSWORD = "correct horse battery"
 
 
-@pytest.fixture(autouse=True)
-def _authenticated() -> Iterator[None]:
-    """Facade behaviour is tested independently of the login flow."""
-    app.dependency_overrides[current_user] = lambda: TEST_USER
-    yield
-    app.dependency_overrides.pop(current_user, None)
+def _add_user(factory: sessionmaker, username: str, role: str) -> None:
+    with factory() as db:
+        db.add(
+            User(
+                username=username,
+                password_hash=hash_password(PASSWORD),
+                role=role,
+                is_active=True,
+                must_change_password=False,
+            )
+        )
+        db.commit()
 
 
-client = TestClient(app)
+def _login(client: TestClient, username: str) -> None:
+    response = client.post(
+        "/api/v1/auth/login", json={"username": username, "password": PASSWORD}
+    )
+    assert response.status_code == 200, response.text
+
+
+@pytest.fixture(name="client")
+def client_fixture(api_client: TestClient, db_factory: sessionmaker) -> TestClient:
+    """Signed in as an owner, who holds `invoices.review`."""
+    _add_user(db_factory, "tester", "owner")
+    _login(api_client, "tester")
+    return api_client
 
 
 def _use_service(monkeypatch: pytest.MonkeyPatch, handler: Any) -> None:
@@ -50,6 +61,8 @@ def _use_service(monkeypatch: pytest.MonkeyPatch, handler: Any) -> None:
 
 def test_staff_cannot_reach_invoice_routes(
     monkeypatch: pytest.MonkeyPatch,
+    api_client: TestClient,
+    db_factory: sessionmaker,
 ) -> None:
     """Staff accounts may sign in, but invoice data is owner/admin only."""
 
@@ -57,46 +70,29 @@ def test_staff_cannot_reach_invoice_routes(
         raise AssertionError("the invoice service must not be called for staff")
 
     _use_service(monkeypatch, handler)
-    staff = User(
-        id=2,
-        username="staffer",
-        password_hash="unused",
-        role="staff",
-        is_active=True,
-        must_change_password=False,
-    )
-    app.dependency_overrides[current_user] = lambda: staff
-    try:
-        assert client.get("/api/v1/invoices/queue").status_code == 403
-        assert client.post("/api/v1/invoices/import").status_code == 403
-    finally:
-        app.dependency_overrides[current_user] = lambda: TEST_USER
+    _add_user(db_factory, "staffer", "staff")
+    _login(api_client, "staffer")
+    assert api_client.get("/api/v1/invoices/queue").status_code == 403
+    assert api_client.post("/api/v1/invoices/import").status_code == 403
 
 
 def test_admin_can_reach_invoice_routes(
     monkeypatch: pytest.MonkeyPatch,
+    api_client: TestClient,
+    db_factory: sessionmaker,
 ) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"count": 0, "items": []})
 
     _use_service(monkeypatch, handler)
-    admin = User(
-        id=3,
-        username="admin1",
-        password_hash="unused",
-        role="admin",
-        is_active=True,
-        must_change_password=False,
-    )
-    app.dependency_overrides[current_user] = lambda: admin
-    try:
-        assert client.get("/api/v1/invoices/queue").status_code == 200
-    finally:
-        app.dependency_overrides[current_user] = lambda: TEST_USER
+    _add_user(db_factory, "admin1", "admin")
+    _login(api_client, "admin1")
+    assert api_client.get("/api/v1/invoices/queue").status_code == 200
 
 
 def test_queue_forwards_no_status_parameter(
     monkeypatch: pytest.MonkeyPatch,
+    client: TestClient,
 ) -> None:
     """The service lists open invoices only; a client `?status=` is dropped."""
     requested: list[dict[str, str]] = []
@@ -113,6 +109,7 @@ def test_queue_forwards_no_status_parameter(
 
 def test_facade_forwards_internal_service_token(
     monkeypatch: pytest.MonkeyPatch,
+    client: TestClient,
 ) -> None:
     seen: dict[str, str | None] = {}
 
@@ -131,6 +128,7 @@ def test_facade_forwards_internal_service_token(
 
 def test_facade_ignores_client_supplied_reviewer(
     monkeypatch: pytest.MonkeyPatch,
+    client: TestClient,
 ) -> None:
     seen: dict[str, str | None] = {}
 
@@ -150,6 +148,7 @@ def test_facade_ignores_client_supplied_reviewer(
 
 def test_confirm_forwards_reviewer_and_payload(
     monkeypatch: pytest.MonkeyPatch,
+    client: TestClient,
 ) -> None:
     seen: dict[str, object] = {}
 
@@ -173,7 +172,9 @@ def test_confirm_forwards_reviewer_and_payload(
     assert json.loads(seen["json"]) == payload
 
 
-def test_import_hits_internal_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_import_hits_internal_endpoint(
+    monkeypatch: pytest.MonkeyPatch, client: TestClient
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if (
             request.method == "POST"
@@ -186,31 +187,146 @@ def test_import_hits_internal_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
     assert client.post("/api/v1/invoices/import").json() == {"new_invoices": 2}
 
 
-def test_unavailable_service_maps_to_503(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_unavailable_service_maps_to_503(
+    monkeypatch: pytest.MonkeyPatch, client: TestClient
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("connection refused", request=request)
 
     _use_service(monkeypatch, handler)
     response = client.get("/api/v1/invoices/queue")
     assert response.status_code == 503
-    assert response.json()["detail"] == "Invoice service unavailable"
+    assert response.json()["detail"] == (
+        "The invoice service isn't responding — try again in a minute."
+    )
 
 
-def test_upstream_error_status_is_passed_through(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def _raise(error: type[httpx.RequestError]) -> Any:
     def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(404, json={"detail": "Invoice not found"})
+        raise error("simulated", request=request)
 
+    return handler
+
+
+def _upstream(status: int, body: dict[str, Any]) -> Any:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status, json=body)
+
+    return handler
+
+
+UNAVAILABLE = "The invoice service isn't responding — try again in a minute."
+MISCONFIGURED = "Invoice service rejected the platform's credentials"
+TOKEN_REFUSED = {"detail": "Invalid internal service token"}
+
+
+@pytest.mark.parametrize(
+    ("handler", "status", "detail", "code"),
+    [
+        (_raise(httpx.ConnectError), 503, UNAVAILABLE, "invoice_service_unavailable"),
+        (_raise(httpx.ReadTimeout), 503, UNAVAILABLE, "invoice_service_unavailable"),
+        (
+            _upstream(401, TOKEN_REFUSED),
+            502,
+            MISCONFIGURED,
+            "invoice_service_misconfigured",
+        ),
+        (
+            _upstream(403, TOKEN_REFUSED),
+            502,
+            MISCONFIGURED,
+            "invoice_service_misconfigured",
+        ),
+        (
+            _upstream(
+                503,
+                {"detail": "Google Drive unavailable", "code": "drive_unavailable"},
+            ),
+            503,
+            "Google Drive unavailable",
+            "drive_unavailable",
+        ),
+        (
+            _upstream(
+                502,
+                {
+                    "detail": "Google Drive access refused",
+                    "code": "drive_access_refused",
+                },
+            ),
+            502,
+            "Google Drive access refused",
+            "drive_access_refused",
+        ),
+        (
+            _upstream(
+                404, {"detail": "Invoice not found", "code": "invoice_not_found"}
+            ),
+            404,
+            "Invoice not found",
+            "invoice_not_found",
+        ),
+        (
+            _upstream(409, {"detail": "Already rejected", "code": "already_decided"}),
+            409,
+            "Already rejected",
+            "already_decided",
+        ),
+        (
+            _upstream(
+                422,
+                {
+                    "detail": "Required before confirming: supplier",
+                    "code": "required_fields_missing",
+                },
+            ),
+            422,
+            "Required before confirming: supplier",
+            "required_fields_missing",
+        ),
+        # An upstream error without a code: the relay must not invent one.
+        (
+            _upstream(404, {"detail": "Not Found"}),
+            404,
+            "Not Found",
+            None,
+        ),
+    ],
+    ids=[
+        "connect-error",
+        "read-timeout",
+        "upstream-401",
+        "upstream-403",
+        "drive-unavailable",
+        "drive-access-refused",
+        "not-found",
+        "already-decided",
+        "required-fields-missing",
+        "no-code",
+    ],
+)
+def test_relay_translates_invoice_service_faults(
+    monkeypatch: pytest.MonkeyPatch,
+    client: TestClient,
+    handler: Any,
+    status: int,
+    detail: str,
+    code: str | None,
+) -> None:
     _use_service(monkeypatch, handler)
-    response = client.get("/api/v1/invoices/123")
-    assert response.status_code == 404
-    assert response.json()["detail"] == "Invoice not found"
+    response = client.post("/api/v1/invoices/import")
+    assert response.status_code == status
+    body = response.json()
+    assert body["detail"] == detail
+    if code is None:
+        assert "code" not in body
+    else:
+        assert body["code"] == code
 
 
 @pytest.mark.parametrize("upstream_status", [401, 403])
 def test_service_credential_failure_is_not_a_user_auth_error(
-    monkeypatch: pytest.MonkeyPatch, upstream_status: int
+    monkeypatch: pytest.MonkeyPatch, client: TestClient, upstream_status: int
 ) -> None:
     """A token mismatch between the services must not look like an expired
     session to the browser."""
@@ -228,6 +344,7 @@ def test_service_credential_failure_is_not_a_user_auth_error(
 
 def test_import_gets_a_longer_timeout_than_other_calls(
     monkeypatch: pytest.MonkeyPatch,
+    client: TestClient,
 ) -> None:
     """OCR makes an import far slower than the default per-call budget."""
     timeouts: dict[str, Any] = {}
@@ -245,7 +362,9 @@ def test_import_gets_a_longer_timeout_than_other_calls(
     assert timeouts["/api/v1/queue"] < invoices.IMPORT_TIMEOUT_SECONDS
 
 
-def test_original_streamed_inline(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_original_streamed_inline(
+    monkeypatch: pytest.MonkeyPatch, client: TestClient
+) -> None:
     pdf = b"%PDF-1.5 handwritten test capture"
 
     def handler(request: httpx.Request) -> httpx.Response:

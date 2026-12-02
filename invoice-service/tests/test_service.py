@@ -19,7 +19,7 @@ from app.ingestion.capture import CapturedFile
 from app.ingestion.drop_folder import DropFolderSource
 from app.ingestion.pipeline import import_from, ingest_file
 from app.main import create_app
-from app.models.invoice import Invoice
+from app.models.invoice import Invoice, attachment_path
 from app.notify.digest import build_digest
 from app.review import lifecycle
 
@@ -143,6 +143,8 @@ def test_queue_rejects_unknown_bearer_token(client: TestClient) -> None:
         "/api/v1/queue", headers={"Authorization": "Bearer not-the-token"}
     )
     assert response.status_code == 401
+    # Auth errors are not coded faults: the plain FastAPI body only.
+    assert response.json() == {"detail": "Invalid internal service token"}
 
 
 def test_legacy_review_tokens_are_ignored(
@@ -348,12 +350,33 @@ def test_internal_original_requires_internal_token(client: TestClient) -> None:
 
 def test_internal_original_unknown_invoice(client: TestClient) -> None:
     headers = {"Authorization": f"Bearer {get_settings().internal_token}"}
-    assert (
-        client.get(
-            "/api/v1/internal/invoices/9999/original", headers=headers
-        ).status_code
-        == 404
-    )
+    response = client.get("/api/v1/internal/invoices/9999/original", headers=headers)
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Invoice not found",
+        "code": "invoice_not_found",
+    }
+
+
+def test_internal_original_missing_file(
+    client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("INVOICE_ATTACHMENTS_DIR", str(mkdtemp()))
+    get_settings.cache_clear()
+    try:
+        assert ingest_file(db, _capture(b"%PDF-1.5 handwritten test capture"))
+        invoice = db.query(Invoice).one()
+        attachment_path(get_settings().attachments_dir, invoice.content_hash).unlink()
+        response = client.get(
+            f"/api/v1/internal/invoices/{invoice.id}/original", headers=_auth()
+        )
+    finally:
+        get_settings.cache_clear()
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Original file not found",
+        "code": "invoice_not_found",
+    }
 
 
 @pytest.mark.parametrize(
@@ -406,9 +429,10 @@ def test_confirm_without_required_fields_is_422(
         json={"supplier": "   ", "gross": 10.0},
     )
     assert response.status_code == 422
-    assert response.json()["detail"] == (
-        "Required before confirming: supplier, invoice_date"
-    )
+    assert response.json() == {
+        "detail": "Required before confirming: supplier, invoice_date",
+        "code": "required_fields_missing",
+    }
 
 
 def test_confirm_with_iso_dates_stores_dates(client: TestClient, db: Session) -> None:
@@ -467,6 +491,8 @@ def test_confirm_rejects_non_iso_dates(
         json={**VALID_REVIEW, **dates},
     )
     assert response.status_code == 422
+    # Pydantic validation errors keep FastAPI's own body, with no code.
+    assert "code" not in response.json()
     db.expire_all()
     assert db.get(Invoice, target["id"]).status != "confirmed"
 
@@ -481,7 +507,7 @@ def test_confirm_after_reject_is_409(client: TestClient, db: Session) -> None:
     }
     response = client.post(f"{url}/confirm", headers=_auth(), json=VALID_REVIEW)
     assert response.status_code == 409
-    assert response.json()["detail"] == "Already rejected"
+    assert response.json() == {"detail": "Already rejected", "code": "already_decided"}
 
 
 def test_confirmed_invoice_cannot_be_reviewed_again(
@@ -493,12 +519,13 @@ def test_confirmed_invoice_cannot_be_reviewed_again(
     assert client.post(f"{url}/confirm", headers=_auth(), json=VALID_REVIEW).is_success
     again = client.post(f"{url}/confirm", headers=_auth(), json=VALID_REVIEW)
     assert again.status_code == 409
-    assert again.json()["detail"] == "Already confirmed"
+    assert again.json() == {"detail": "Already confirmed", "code": "already_decided"}
     reject = client.post(f"{url}/reject", headers=_auth())
     assert reject.status_code == 409
-    assert reject.json()["detail"] == (
-        "Already confirmed — ask the accountant to fix the sheet instead"
-    )
+    assert reject.json() == {
+        "detail": "Already confirmed — ask the accountant to fix the sheet instead",
+        "code": "already_decided",
+    }
 
 
 @pytest.mark.parametrize(
@@ -512,7 +539,10 @@ def test_confirmed_invoice_cannot_be_reviewed_again(
 def test_unknown_invoice_is_404(client: TestClient, method: str, path: str) -> None:
     response = client.request(method, path, headers=_auth(), json=VALID_REVIEW)
     assert response.status_code == 404
-    assert response.json()["detail"] == "Invoice not found"
+    assert response.json() == {
+        "detail": "Invoice not found",
+        "code": "invoice_not_found",
+    }
 
 
 def test_queue_ignores_status_parameter(client: TestClient, db: Session) -> None:
@@ -580,4 +610,7 @@ def test_concurrent_import_is_refused(client: TestClient) -> None:
     finally:
         invoice_routes._import_lock.release()
     assert response.status_code == 409
-    assert response.json()["detail"] == "An import is already running"
+    assert response.json() == {
+        "detail": "An import is already running",
+        "code": "import_running",
+    }

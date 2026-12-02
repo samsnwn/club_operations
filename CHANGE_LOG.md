@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 ## [2026-11-30]
 
 ### Changed
+- Invoice-service faults no longer show the app as offline (#33). Both
+  services return their own faults as `{"detail", "code"}`, with the codes
+  defined once in `app/core/errors.py` per service (`drive_unavailable`,
+  `drive_access_refused`, `import_running`, `invoice_not_found`,
+  `already_decided`, `required_fields_missing`; the backend adds
+  `invoice_service_unavailable` and `invoice_service_misconfigured`). Statuses
+  and invoice-service messages are unchanged; the relay's own 503 now reads
+  "The invoice service isn't responding — try again in a minute." The
+  facade's `_request` passes the upstream `code` through and never invents
+  one. The frontend marks itself offline only on a fetch failure or a
+  502/503/504 without a JSON `detail` body (new `src/reachability.ts` with a
+  Node check), so these faults show in the invoice screen's status line.
+  `ApiError` gains an optional `code`. The facade tests now sign in through
+  the real login flow and add a table-driven translation test. The dev-stack
+  hand checks are pending.
 - German due-date label also matches the ASCII spelling (#31). The pattern
   in `invoice-service/app/extraction/fields.py` now recognises "Fällig",
   "Faellig" and "Fallig", each with or without "keitsdatum", and accepts an

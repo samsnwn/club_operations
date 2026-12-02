@@ -173,6 +173,15 @@ node --input-type=module -e "import * as d from './src/dashboard.ts'; const eq =
 
 It prints `ok`.
 
+Check the offline rule the same way (from `frontend/`): only a gateway status
+without a JSON `detail` body means the server can't be reached.
+
+```bash
+node --input-type=module -e "import { isUnreachable as u } from './src/reachability.ts'; const cases = [[502, '', true], [502, '{\"detail\":\"x\"}', false], [503, '{\"detail\":\"x\",\"code\":\"drive_unavailable\"}', false], [200, '{}', false], [500, '', false], [504, '<html>Bad Gateway</html>', true]]; for (const [s, b, o] of cases) { if (u(s, b) !== o) { console.error('FAIL', s, b); process.exit(1); } } console.log('ok');"
+```
+
+It prints `ok`.
+
 ## Styling
 
 Follow [`../docs/design-system.md`](../docs/design-system.md). Compose screens

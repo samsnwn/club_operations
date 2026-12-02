@@ -15,6 +15,11 @@ from fastapi.responses import Response
 
 from app.auth.dependencies import require_permission
 from app.core.config import get_settings
+from app.core.errors import (
+    INVOICE_SERVICE_MISCONFIGURED,
+    INVOICE_SERVICE_UNAVAILABLE,
+    CodedHTTPException,
+)
 from app.models import User
 
 router = APIRouter(prefix="/invoices", tags=["invoices"])
@@ -38,15 +43,20 @@ def _service_headers(reviewer: str) -> dict[str, str]:
 IMPORT_TIMEOUT_SECONDS = 900.0
 
 
-def _upstream_detail(response: httpx.Response) -> Any:
-    """The service's own `detail`, so the UI shows its message, not raw JSON."""
+def _upstream_error(response: httpx.Response) -> tuple[Any, str | None]:
+    """The service's own `detail`, so the UI shows its message, not raw JSON,
+    and its `code` when it sent one as a string (never invented here)."""
     try:
         body = response.json()
     except ValueError:
-        return response.text
-    if isinstance(body, dict) and "detail" in body:
-        return body["detail"]
-    return response.text
+        return response.text, None
+    if not isinstance(body, dict):
+        return response.text, None
+    code = body.get("code")
+    code = code if isinstance(code, str) else None
+    if "detail" in body:
+        return body["detail"], code
+    return response.text, code
 
 
 def _client() -> httpx.AsyncClient:
@@ -76,8 +86,12 @@ async def _request(
                 **extra,
             )
     except httpx.RequestError as exc:
-        raise HTTPException(
-            status_code=503, detail="Invoice service unavailable"
+        # Connection failures and timeouts alike: a fault of the invoice
+        # service, not of the platform, so it must not read as "offline".
+        raise CodedHTTPException(
+            503,
+            "The invoice service isn't responding — try again in a minute.",
+            INVOICE_SERVICE_UNAVAILABLE,
         ) from exc
     if response.status_code in (401, 403):
         # The service refused the facade's own credentials (token mismatch).
@@ -89,14 +103,16 @@ async def _request(
             method,
             path,
         )
-        raise HTTPException(
-            status_code=502,
-            detail="Invoice service rejected the platform's credentials",
+        raise CodedHTTPException(
+            502,
+            "Invoice service rejected the platform's credentials",
+            INVOICE_SERVICE_MISCONFIGURED,
         )
     if response.status_code >= 400:
-        raise HTTPException(
-            status_code=response.status_code, detail=_upstream_detail(response)
-        )
+        detail, code = _upstream_error(response)
+        if code is None:
+            raise HTTPException(status_code=response.status_code, detail=detail)
+        raise CodedHTTPException(response.status_code, detail, code)
     if raw_response:
         return response
     return response.json()
