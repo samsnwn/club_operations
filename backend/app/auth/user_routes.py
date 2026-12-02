@@ -19,12 +19,15 @@ from app.auth.accounts import (
     Role,
 )
 from app.auth.dependencies import require_permission
+from app.auth.permissions import has_permission
 from app.auth.security import hash_password
 from app.auth.sessions import delete_user_sessions
 from app.db.base import get_db
 from app.models import User
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+MANAGE_REFUSED = "Admins can only manage staff accounts"
 
 Manager = Annotated[User, Depends(require_permission("staff.manage"))]
 
@@ -59,11 +62,10 @@ def _public(user: User) -> dict:
     }
 
 
-def _check_can_manage(actor: User, target: User) -> None:
-    if actor.role != "owner" and target.role != "staff":
-        raise HTTPException(
-            status_code=403, detail="Admins can only manage staff accounts"
-        )
+def _check_role_allowed(actor: User, role: str, message: str) -> None:
+    """Refuse a role other than `staff` without `staff.manage_privileged`."""
+    if role != "staff" and not has_permission(actor.role, "staff.manage_privileged"):
+        raise HTTPException(status_code=403, detail=message)
 
 
 @router.get("")
@@ -81,10 +83,7 @@ def create_user(
     actor: Manager,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    if actor.role != "owner" and payload.role != "staff":
-        raise HTTPException(
-            status_code=403, detail="Admins can only create staff accounts"
-        )
+    _check_role_allowed(actor, payload.role, "Admins can only create staff accounts")
 
     user = User(
         username=payload.username,
@@ -113,16 +112,14 @@ def update_user(
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="User not found")
-    _check_can_manage(actor, target)
+    _check_role_allowed(actor, target.role, MANAGE_REFUSED)
 
     if target.id == actor.id:
         raise HTTPException(
             status_code=409, detail="You cannot change your own role or status"
         )
-    if payload.role is not None and actor.role != "owner" and payload.role != "staff":
-        raise HTTPException(
-            status_code=403, detail="Admins can only manage staff accounts"
-        )
+    if payload.role is not None:
+        _check_role_allowed(actor, payload.role, MANAGE_REFUSED)
 
     losing_owner = (
         target.role == "owner"
@@ -167,7 +164,7 @@ def reset_user_password(
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="User not found")
-    _check_can_manage(actor, target)
+    _check_role_allowed(actor, target.role, MANAGE_REFUSED)
 
     if target.id == actor.id:
         raise HTTPException(

@@ -13,13 +13,14 @@ from app.auth.sessions import create_session, hash_token
 from app.models import AuthSession, User
 
 PASSWORD = "correct horse battery"
-ALL_PERMISSIONS = [
+ADMIN_PERMISSIONS = [
     "events.edit",
     "events.view",
     "events.view_drafts",
     "invoices.review",
     "staff.manage",
 ]
+OWNER_PERMISSIONS = [*ADMIN_PERMISSIONS, "staff.manage_privileged"]
 
 
 @pytest.fixture(name="auth")
@@ -69,7 +70,7 @@ def test_login_sets_http_only_cookie_and_me(auth) -> None:
         "username": "owner",
         "role": "owner",
         "must_change_password": False,
-        "permissions": ALL_PERMISSIONS,
+        "permissions": OWNER_PERMISSIONS,
     }
     cookie = response.headers["set-cookie"].lower()
     assert "bv_session=" in cookie
@@ -81,8 +82,8 @@ def test_login_sets_http_only_cookie_and_me(auth) -> None:
 @pytest.mark.parametrize(
     ("role", "permissions"),
     [
-        ("owner", ALL_PERMISSIONS),
-        ("admin", ALL_PERMISSIONS),
+        ("owner", OWNER_PERMISSIONS),
+        ("admin", ADMIN_PERMISSIONS),
         ("staff", ["events.view"]),
     ],
 )
