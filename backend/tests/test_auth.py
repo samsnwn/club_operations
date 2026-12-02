@@ -105,14 +105,14 @@ def test_login_rejects_wrong_password(auth, password: str) -> None:
     response = _login(client, password=password)
 
     assert response.status_code == 401
-    assert response.json()["detail"] == "Invalid username or password"
+    assert response.json() == {"detail": "Invalid username or password"}
 
 
 def test_login_rejects_unknown_user(auth) -> None:
     client, _factory = auth
     response = _login(client, username="nobody")
     assert response.status_code == 401
-    assert response.json()["detail"] == "Invalid username or password"
+    assert response.json() == {"detail": "Invalid username or password"}
 
 
 def test_login_rejects_inactive_account(auth) -> None:
@@ -125,7 +125,10 @@ def test_protected_route_requires_login(auth) -> None:
     client, _factory = auth
     response = client.get("/api/v1/invoices/queue")
     assert response.status_code == 401
-    assert response.json()["detail"] == "Not authenticated"
+    assert response.json() == {
+        "detail": "Not authenticated",
+        "code": "session_required",
+    }
 
 
 def test_password_change_required_blocks_api(auth) -> None:
@@ -136,7 +139,10 @@ def test_password_change_required_blocks_api(auth) -> None:
     response = client.get("/api/v1/invoices/queue")
 
     assert response.status_code == 403
-    assert response.json()["detail"] == "Password change required"
+    assert response.json() == {
+        "detail": "Password change required",
+        "code": "password_change_required",
+    }
 
 
 def test_password_change_clears_gate(auth) -> None:
@@ -232,7 +238,12 @@ def test_inactive_account_session_is_rejected(auth) -> None:
         user.is_active = False
         db.commit()
 
-    assert client.get("/api/v1/auth/me").status_code == 401
+    response = client.get("/api/v1/auth/me")
+    assert response.status_code == 401
+    assert response.json() == {
+        "detail": "Account is not active",
+        "code": "session_required",
+    }
 
 
 def test_expired_session_is_rejected(auth) -> None:
@@ -245,7 +256,12 @@ def test_expired_session_is_rejected(auth) -> None:
         db.commit()
 
     client.cookies.set("bv_session", token)
-    assert client.get("/api/v1/auth/me").status_code == 401
+    response = client.get("/api/v1/auth/me")
+    assert response.status_code == 401
+    assert response.json() == {
+        "detail": "Session expired",
+        "code": "session_required",
+    }
 
 
 def test_cross_origin_state_change_is_rejected(auth) -> None:
