@@ -171,6 +171,8 @@
  * Day — the cream frame becomes the page, the sign becomes the ink.
  * Applied when the OS prefers light (unless the user pinned Night), or when
  * the user pins Day. The two blocks must stay identical.
+ * NOSONAR: this is intentionally duplicated because pinned Day and the
+ * prefers-color-scheme override are separate CSS entry points.
  */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme='night']) {
