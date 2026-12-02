@@ -4,6 +4,26 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project currently has no runtime releases, so entries are dated by change.
 
+## [2026-12-02]
+
+### Changed
+- One session policy in the frontend (#35). The backend codes its three
+  session 401s `session_required` and the forced-change 403
+  `password_change_required` (statuses and messages unchanged; the sign-in 401
+  and "Insufficient permissions" have no code). `request()` reports those codes
+  once and the new import-free `src/sessionCheck.ts` (with a Node check)
+  re-checks `/auth/me`, connected by `App.tsx`. Screens lose `onAuthProblem`
+  and their 401/403 branches, the `InvoicesScreen` and `NewEventScreen`
+  wrappers are gone, and the startup check keys on `session_required`.
+
+### Fixed
+- An expired session on Change password now leads to sign-in, a network failure
+  during the re-check no longer signs the user out, the event form leaves
+  "Saving" on every failure, the events screens react to a required password
+  change, and a failed sign-out keeps the user signed in with an error instead
+  of pretending it worked (#35). Checked in a desktop browser against a host
+  backend; the hand checks on the Docker dev stack are pending.
+
 ## [2026-11-30]
 
 ### Changed

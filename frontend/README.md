@@ -46,7 +46,11 @@ system font.
 
 ## Structure
 
-- `src/api.ts` — typed same-origin fetch wrapper and `ApiError`.
+- `src/api.ts` — typed same-origin fetch wrapper and `ApiError`; reports each
+  response coded `session_required` or `password_change_required` to
+  subscribers.
+- `src/sessionCheck.ts` — dependency-free rule for those reports: re-check
+  `/auth/me` and decide whether the user stays signed in.
 - `src/connectivity.ts` — online/offline state fed by `request()` and the
   browser's `online`/`offline` events, read with `useOnline()`.
 - `src/auth.ts` — typed auth/user calls.
@@ -58,8 +62,9 @@ system font.
 - `src/invoiceDates.ts` — dependency-free invoice-date helpers for the review
   screen: ISO `YYYY-MM-DD` to `DD.MM.YY` and back, without the browser time
   zone.
-- `src/App.tsx` — session check (checking → offline screen or router) and the
-  session state (user, sign-out) shared with the routes through
+- `src/App.tsx` — startup session check (checking → offline screen or router),
+  the subscription that connects `src/sessionCheck.ts` to `src/api.ts`, and the
+  session state (user, sign-out and its error) shared with the routes through
   `src/session.ts`.
 - `src/routes/` — one file per route (TanStack Router file-based routing),
   each with its own guard in `beforeLoad`; `__root.tsx` holds the not-found
@@ -73,8 +78,9 @@ system font.
   `?redirect=` value after sign-in.
 - `src/AppShell.tsx` — signed-in layout: forced password change, or the header,
   nav tabs and page header around the current screen.
-- `src/screens.tsx` — the route screens (login, dashboard, invoices, staff,
-  events, account, password, not found).
+- `src/screens.tsx` — the route screens that need the session or route params
+  (login, dashboard, staff, events, account, password, not found); `/invoices`
+  and `/events/new` use `InvoiceWorkspace` and `EventForm` directly.
 - `src/Dashboard.tsx` — `/`: the module boxes and the Events box's next
   event.
 - `src/dashboard.ts` — dependency-free box list (by permission) and
@@ -127,7 +133,8 @@ back gesture never lands on a redirecting entry):
   characters or whitespace, same origin, and not resolving to a `//…` path
   such as `/..//host`) are accepted, so `?redirect=` can't send anyone to
   another site.
-- Sign out → `/login` with no `redirect`.
+- Sign out → `/login` with no `redirect`. A failed sign-out stays on the page.
+- Session lost while signed in → `/login?redirect=<path and query>`.
 
 Adding a route: create a file under `src/routes/` (for example
 `src/routes/_authenticated/reports.tsx` for a page at `/reports`) exporting
@@ -182,6 +189,16 @@ node --input-type=module -e "import { isUnreachable as u } from './src/reachabil
 
 It prints `ok`.
 
+Check the session re-check rule the same way (from `frontend/`): one check at
+a time, the user is cleared only on `session_required`, and a result is dropped
+when the user changed meanwhile.
+
+```bash
+node --input-type=module -e "import { createSessionCheck, isSessionRequired } from './src/sessionCheck.ts'; const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error('FAIL', what, JSON.stringify(a)); process.exit(1); } }; const setup = (start) => { const s = { user: start, calls: 0, cleared: 0, settle: null }; s.report = createSessionCheck(() => { s.calls += 1; return new Promise((resolve, reject) => { s.settle = { resolve, reject }; }); }, () => s.user, (u) => { s.user = u; }, () => { s.cleared += 1; s.user = null; }); return s; }; const A = { username: 'a' }; const B = { username: 'b' }; const gone = { status: 401, code: 'session_required' }; const fails = async (error) => { const s = setup(A); const done = s.report(); s.settle.reject(error); await done; return [s.cleared, s.user]; }; let s = setup(A); let done = s.report(); await s.report(); eq(s.calls, 1, 'one at a time'); s.settle.resolve(B); await done; eq(s.user === B, true, 'success sets the user'); done = s.report(); eq(s.calls, 2, 'later report'); s.settle.reject(new TypeError('network')); await done; done = s.report(); eq(s.calls, 3, 'report after a failure'); eq(await fails(gone), [1, null], 'cleared'); for (const error of [new TypeError('network'), { status: 401 }, { status: 500 }, { status: 403, code: 'password_change_required' }, null]) eq(await fails(error), [0, A], 'kept'); s = setup(null); await s.report(); eq(s.calls, 0, 'nobody signed in'); for (const next of [B, null, { ...A }]) { s = setup(A); done = s.report(); s.user = next; s.settle.resolve({ username: 'stale' }); await done; eq(s.user === next, true, 'stale success'); s = setup(A); done = s.report(); s.user = next; s.settle.reject(gone); await done; eq([s.cleared, s.user === next], [0, true], 'stale failure'); } let calls = 0; let own; const nested = createSessionCheck(async () => { calls += 1; own = nested(); throw gone; }, () => A, () => {}, () => {}); await nested(); await own; eq(calls, 1, 'own report'); eq([isSessionRequired(gone), isSessionRequired({ status: 401 }), isSessionRequired(undefined)], [true, false, false], 'code only'); console.log('ok');"
+```
+
+It prints `ok`.
+
 ## Styling
 
 Follow [`../docs/design-system.md`](../docs/design-system.md). Compose screens
@@ -204,7 +221,18 @@ desktop widths. Fonts are bundled via Fontsource; do not add a font CDN.
   invoice data.
 - Accounts flagged `must_change_password` are forced through
   `ChangePassword` at any URL; after the change the URL renders normally.
-- Expired/invalid sessions return to `/login?redirect=<current page>`.
+- Screens never decide what a lost session means; they show these errors like
+  any other. `request()` reports a response coded `session_required` or
+  `password_change_required` (the code only, never a bare 401/403 or the
+  message), and the app re-checks `/auth/me`, one check at a time:
+  - the check fails with `session_required` → the user is cleared and returns
+    to `/login?redirect=<current page>`; any other failure keeps them signed in;
+  - the check succeeds → the returned user is used, so a password reset shows
+    the forced `ChangePassword` screen on any page.
+- The startup check treats `session_required` as signed out, without a notice.
+- If the sign-out request fails, the user stays signed in and sees "Couldn't
+  sign out — check your connection and try again." above the page header, or
+  inside the card on the forced password screen. It clears on the next attempt.
 
 ## Offline behaviour
 
