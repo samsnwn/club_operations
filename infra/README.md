@@ -161,8 +161,9 @@ Reuse of the same images at `prod` targets is the roadmap:
    the image; content served by the reverse proxy, not by node.
 4. **Single origin with HTTPS at the edge**: a reverse proxy terminates TLS
    and serves the PWA plus `/api/*` from one origin. Dev already does this
-   with Caddy and `tls internal`; the production proxy (Caddy or nginx) and
-   certificate scheme are still open. This replaces the Vite dev proxy entirely; there
+   with Caddy and `tls internal`; production uses a local certificate too
+   (decided 2026-12-02, see the root `README.md`), and the production proxy
+   (Caddy or nginx) is still open. This replaces the Vite dev proxy entirely; there
    is no `api.example.com` split origin.
 5. **Migrations as a deploy step, not image startup**: production deployment
    runs `alembic upgrade head` before the new server takes traffic, so schema
@@ -218,7 +219,8 @@ Open decisions, gated on the Phase 0 owner answers (PLAN.md §Phase 0):
 - Host runtime: Docker Desktop vs Linux daemon on club hardware (affects the
   production compose details only).
 - Production reverse proxy (dev uses Caddy; Caddy vs nginx for production is
-  open) and HTTPS scheme: LAN-only vs public domain. If club data must never leave the building, a public domain is out.
+  open). The HTTPS scheme is decided (2026-12-02): local certificate, no public
+  domain, home access over VPN (see the root `README.md`).
 - Production packaging and network policy for the Phase 0.5 invoice service:
   it already runs as its own container in development, but production must not
   publish `:8081`, and the scheduler/single-run lock still needs a home.
