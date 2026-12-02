@@ -11,7 +11,8 @@ export type Permission =
   | 'events.view_drafts'
   | 'events.edit'
   | 'invoices.review'
-  | 'staff.manage';
+  | 'staff.manage'
+  | 'staff.manage_privileged';
 
 export type CurrentUser = {
   username: string;

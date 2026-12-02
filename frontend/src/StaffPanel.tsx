@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 
 import {
+  can,
   createUser,
   listUsers,
   resetUserPassword,
@@ -28,8 +29,8 @@ export function StaffPanel({ currentUser }: Props) {
   const [resetFor, setResetFor] = useState<number | null>(null);
   const [resetPassword, setResetPassword] = useState('');
 
-  const roleOptions =
-    currentUser.role === 'owner' ? ALL_ROLES : ['staff' as Role];
+  const managesPrivileged = can(currentUser, 'staff.manage_privileged');
+  const roleOptions = managesPrivileged ? ALL_ROLES : ['staff' as Role];
 
   const fail = useCallback((caught: unknown, fallback: string) => {
     setError(caught instanceof Error ? caught.message : fallback);
@@ -49,10 +50,7 @@ export function StaffPanel({ currentUser }: Props) {
 
   const canManage = (target: StaffUser) => {
     if (target.username === currentUser.username) return false;
-    return (
-      currentUser.role === 'owner' ||
-      (currentUser.role === 'admin' && target.role === 'staff')
-    );
+    return managesPrivileged || target.role === 'staff';
   };
 
   const create = async (event: FormEvent<HTMLFormElement>) => {
@@ -135,7 +133,7 @@ export function StaffPanel({ currentUser }: Props) {
     <section className="staff-panel" aria-label="Staff accounts">
       <div className="staff-intro">
         <p className="text-muted">
-          {currentUser.role === 'owner'
+          {managesPrivileged
             ? 'Owners manage every account. New accounts get a temporary password and must change it at first sign-in.'
             : 'Admins manage staff accounts. New accounts get a temporary password and must change it at first sign-in.'}
         </p>
@@ -218,7 +216,7 @@ export function StaffPanel({ currentUser }: Props) {
             </div>
             {canManage(user) && (
               <div className="staff-actions">
-                {currentUser.role === 'owner' && (
+                {managesPrivileged && (
                   <select
                     className="input input-compact"
                     aria-label={`Role for ${user.username}`}
