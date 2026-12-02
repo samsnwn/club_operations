@@ -1,14 +1,10 @@
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 
-import { can } from '../../../../auth';
 import { EventScreen } from '../../../../screens';
+import { requirePermission } from '../../../-requirePermission';
 
 export const Route = createFileRoute('/_authenticated/events/$eventId/')({
-  beforeLoad: ({ context }) => {
-    if (!can(context.user, 'events.view')) {
-      throw redirect({ to: '/', replace: true });
-    }
-  },
+  beforeLoad: requirePermission('events.view'),
   staticData: {
     title: 'Event',
     description: 'Times are in club time.',
