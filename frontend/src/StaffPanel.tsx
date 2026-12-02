@@ -1,6 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 
-import { ApiError } from './api';
 import {
   createUser,
   listUsers,
@@ -13,12 +12,11 @@ import {
 
 type Props = {
   currentUser: CurrentUser;
-  onAuthProblem: () => void;
 };
 
 const ALL_ROLES: Role[] = ['owner', 'admin', 'staff'];
 
-export function StaffPanel({ currentUser, onAuthProblem }: Props) {
+export function StaffPanel({ currentUser }: Props) {
   const [users, setUsers] = useState<StaffUser[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -33,24 +31,9 @@ export function StaffPanel({ currentUser, onAuthProblem }: Props) {
   const roleOptions =
     currentUser.role === 'owner' ? ALL_ROLES : ['staff' as Role];
 
-  const fail = useCallback(
-    (caught: unknown, fallback: string) => {
-      if (caught instanceof ApiError && caught.status === 401) {
-        onAuthProblem();
-        return;
-      }
-      if (
-        caught instanceof ApiError &&
-        caught.status === 403 &&
-        caught.message === 'Password change required'
-      ) {
-        onAuthProblem();
-        return;
-      }
-      setError(caught instanceof Error ? caught.message : fallback);
-    },
-    [onAuthProblem],
-  );
+  const fail = useCallback((caught: unknown, fallback: string) => {
+    setError(caught instanceof Error ? caught.message : fallback);
+  }, []);
 
   const load = useCallback(async () => {
     try {

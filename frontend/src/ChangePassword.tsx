@@ -6,6 +6,8 @@ import { changePassword, type CurrentUser } from './auth';
 type Props = {
   user: CurrentUser;
   forced?: boolean;
+  /** Shown on the forced screen, which has the Sign out button. */
+  signOutError?: string;
   onChanged: (user: CurrentUser) => void;
   onSignOut: () => void;
 };
@@ -13,6 +15,7 @@ type Props = {
 export function ChangePassword({
   user,
   forced = false,
+  signOutError,
   onChanged,
   onSignOut,
 }: Props) {
@@ -112,6 +115,11 @@ export function ChangePassword({
       {error && (
         <p className="alert alert-danger form-error" role="alert">
           {error}
+        </p>
+      )}
+      {signOutError && (
+        <p className="alert alert-danger form-error" role="alert">
+          {signOutError}
         </p>
       )}
     </section>

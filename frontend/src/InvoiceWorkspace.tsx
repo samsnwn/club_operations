@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { parseAmount } from './amounts';
-import { ApiError, request } from './api';
+import { request } from './api';
 import { formatInvoiceDate, parseInvoiceDate } from './invoiceDates';
 
 type Invoice = {
@@ -30,10 +30,6 @@ const reviewFields = [
   ['description', 'Description'],
 ] as const;
 
-type Props = {
-  onAuthProblem: () => void;
-};
-
 const amountFields = new Set(['net', 'vat', 'gross']);
 const dateFields = new Set(['invoice_date', 'due_date']);
 
@@ -58,7 +54,7 @@ function missingSummary(missing: string[]) {
   return `Missing: ${missing.map((field) => fieldLabels[field] ?? field).join(', ')}`;
 }
 
-export function InvoiceWorkspace({ onAuthProblem }: Props) {
+export function InvoiceWorkspace() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [selected, setSelected] = useState<InvoiceDetail | null>(null);
   const [values, setValues] = useState<ReviewValues>({});
@@ -67,24 +63,9 @@ export function InvoiceWorkspace({ onAuthProblem }: Props) {
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
 
-  const fail = useCallback(
-    (error: unknown, fallback: string) => {
-      if (error instanceof ApiError && error.status === 401) {
-        onAuthProblem();
-        return;
-      }
-      if (
-        error instanceof ApiError &&
-        error.status === 403 &&
-        error.message === 'Password change required'
-      ) {
-        onAuthProblem();
-        return;
-      }
-      setMessage(error instanceof Error ? error.message : fallback);
-    },
-    [onAuthProblem],
-  );
+  const fail = useCallback((error: unknown, fallback: string) => {
+    setMessage(error instanceof Error ? error.message : fallback);
+  }, []);
 
   const loadQueue = useCallback(async () => {
     try {

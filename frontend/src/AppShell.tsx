@@ -12,7 +12,7 @@ const activeTab = { 'aria-current': 'page' } as const;
 
 /** Signed-in layout: forced password change, or the shell around a screen. */
 export function AppShell() {
-  const { user, setUser, signOut } = useSession();
+  const { user, setUser, signOutError, signOut } = useSession();
   const online = useOnline();
   const matches = useMatches();
 
@@ -27,6 +27,7 @@ export function AppShell() {
           user={user}
           forced
           onChanged={setUser}
+          signOutError={signOutError}
           onSignOut={signOut}
         />
       </main>
@@ -91,6 +92,11 @@ export function AppShell() {
       </Sign>
 
       <main className="app-main">
+        {signOutError && (
+          <p className="alert alert-danger mb-6" role="alert">
+            {signOutError}
+          </p>
+        )}
         <header className="page-header">
           <p className="eyebrow">Phase 0.5</p>
           <h1>{heading?.title}</h1>

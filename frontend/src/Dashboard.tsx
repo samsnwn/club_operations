@@ -8,11 +8,10 @@ import { useEvents } from './EventsOverview';
 
 type Props = {
   permissions: readonly Permission[];
-  onAuthProblem: () => void;
 };
 
 /** The `/` launcher: the user's live modules, then the planned ones. */
-export function Dashboard({ permissions, onAuthProblem }: Props) {
+export function Dashboard({ permissions }: Props) {
   return (
     <ul
       aria-label="Modules"
@@ -31,9 +30,7 @@ export function Dashboard({ permissions, onAuthProblem }: Props) {
           >
             <h2 className="text-lg">{box.title}</h2>
             <span className="text-sm text-fg-muted">{box.description}</span>
-            {box.key === 'events' && (
-              <NextEvent onAuthProblem={onAuthProblem} />
-            )}
+            {box.key === 'events' && <NextEvent />}
           </Link>
         </li>
       ))}
@@ -51,8 +48,8 @@ export function Dashboard({ permissions, onAuthProblem }: Props) {
 }
 
 /** The Events box's next night and upcoming count. */
-function NextEvent({ onAuthProblem }: { onAuthProblem: () => void }) {
-  const result = useEvents('upcoming', listUpcomingEvents, onAuthProblem);
+function NextEvent() {
+  const result = useEvents('upcoming', listUpcomingEvents);
 
   if (result === null) {
     return (
