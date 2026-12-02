@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 ## [2026-12-02]
 
 ### Changed
+- Recorded the production access decision in `README.md` (docs only, nothing
+  built): staff on the staff Wi-Fi only, owner and administrators also from home
+  over a VPN, HTTPS with a local certificate on the server's fixed LAN IP.
 - One module table, one route-guard helper and no role checks for account
   management (#37). The new import-free `frontend/src/modules.ts` (with a Node
   check) holds each module's path, permission, tab label and box text for

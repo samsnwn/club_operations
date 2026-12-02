@@ -103,6 +103,22 @@ Connecting a real Google Drive folder is described in
 [`docs/google-drive-setup.md`](docs/google-drive-setup.md). Never commit
 `.env` files, service-account keys or real invoices.
 
+## Access in production (decided, not built yet)
+
+The platform will run on the club's own server. Decided on 2026-12-02:
+
+- **Staff** can reach the app only on the staff Wi-Fi. The guest Wi-Fi has no
+  access to the server.
+- **Owner and administrators** can also reach it from home through a VPN:
+  WireGuard with one key per device, or Tailscale if the internet line has no
+  public IPv4 address. Only the VPN port is open to the internet; the app never is.
+- **HTTPS** uses a local certificate and the server's fixed LAN IP. The root
+  certificate is installed once on each phone and computer, as in
+  [`infra/README.md`](infra/README.md#https-for-phones-dev).
+
+The network enforces this, not the user's role: a staff account signed in on a
+device with VPN access can reach the app.
+
 ## Tests and checks
 
 ```bash
