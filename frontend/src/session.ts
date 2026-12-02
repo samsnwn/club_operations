@@ -10,8 +10,8 @@ export type Session = {
   /** Session-check problem shown on the login page. */
   notice: string;
   setUser: (user: CurrentUser | null) => void;
-  /** Re-reads the session; clears the user when it is gone. */
-  onAuthProblem: () => void;
+  /** Why the last sign-out failed; the user is still signed in. */
+  signOutError: string;
   signOut: () => void;
 };
 

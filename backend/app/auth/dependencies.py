@@ -13,6 +13,11 @@ from sqlalchemy.orm import Session
 
 from app.auth.permissions import PERMISSIONS, has_permission
 from app.auth.sessions import COOKIE_NAME, lookup_session
+from app.core.errors import (
+    PASSWORD_CHANGE_REQUIRED,
+    SESSION_REQUIRED,
+    CodedHTTPException,
+)
 from app.db.base import get_db
 from app.models import User
 
@@ -22,13 +27,13 @@ def authenticated_user(
     session_token: Annotated[str | None, Cookie(alias=COOKIE_NAME)] = None,
 ) -> User:
     if not session_token:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise CodedHTTPException(401, "Not authenticated", SESSION_REQUIRED)
     session = lookup_session(db, session_token)
     if session is None:
-        raise HTTPException(status_code=401, detail="Session expired")
+        raise CodedHTTPException(401, "Session expired", SESSION_REQUIRED)
     user = db.get(User, session.user_id)
     if user is None or not user.is_active:
-        raise HTTPException(status_code=401, detail="Account is not active")
+        raise CodedHTTPException(401, "Account is not active", SESSION_REQUIRED)
     return user
 
 
@@ -36,7 +41,9 @@ def current_user(
     user: Annotated[User, Depends(authenticated_user)],
 ) -> User:
     if user.must_change_password:
-        raise HTTPException(status_code=403, detail="Password change required")
+        raise CodedHTTPException(
+            403, "Password change required", PASSWORD_CHANGE_REQUIRED
+        )
     return user
 
 

@@ -1,12 +1,16 @@
-"""Stable error codes for the invoice relay's own faults.
+"""Stable error codes for faults a client has to tell apart.
 
-A coded error renders as exactly `{"detail": <str>, "code": <str>}`. Every
-other backend error keeps FastAPI's plain `{"detail": ...}` body.
+The codes cover session problems (no valid session, password change required)
+and the invoice relay's own faults. A coded error renders as exactly
+`{"detail": <str>, "code": <str>}`. Every other backend error keeps FastAPI's
+plain `{"detail": ...}` body.
 """
 
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
+SESSION_REQUIRED = "session_required"
+PASSWORD_CHANGE_REQUIRED = "password_change_required"
 INVOICE_SERVICE_UNAVAILABLE = "invoice_service_unavailable"
 INVOICE_SERVICE_MISCONFIGURED = "invoice_service_misconfigured"
 

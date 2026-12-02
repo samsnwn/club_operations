@@ -1,7 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useCallback, useEffect, useState } from 'react';
 
-import { ApiError } from './api';
 import {
   formatDate,
   formatMonth,
@@ -27,7 +26,6 @@ type Props = {
   view: View;
   month: string;
   canEdit: boolean;
-  onAuthProblem: () => void;
 };
 
 type Loaded = { key: string; events: Event[] } | { key: string; error: string };
@@ -39,7 +37,6 @@ type Loaded = { key: string; events: Event[] } | { key: string; error: string };
 export function useEvents(
   key: string,
   load: () => Promise<Event[]>,
-  onAuthProblem: () => void,
 ): Event[] | string | null {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
@@ -51,10 +48,6 @@ export function useEvents(
       },
       (caught: unknown) => {
         if (!current) return;
-        if (caught instanceof ApiError && caught.status === 401) {
-          onAuthProblem();
-          return;
-        }
         setLoaded({
           key,
           error:
@@ -65,14 +58,14 @@ export function useEvents(
     return () => {
       current = false;
     };
-  }, [key, load, onAuthProblem]);
+  }, [key, load]);
 
   if (!loaded || loaded.key !== key) return null;
   return 'events' in loaded ? loaded.events : loaded.error;
 }
 
 /** The `/events` page: the upcoming list or the month view. */
-export function EventsOverview({ view, month, canEdit, onAuthProblem }: Props) {
+export function EventsOverview({ view, month, canEdit }: Props) {
   return (
     <section aria-label="Events">
       <div className="events-toolbar">
@@ -87,11 +80,7 @@ export function EventsOverview({ view, month, canEdit, onAuthProblem }: Props) {
         )}
       </div>
 
-      {view === 'month' ? (
-        <MonthView month={month} onAuthProblem={onAuthProblem} />
-      ) : (
-        <UpcomingList onAuthProblem={onAuthProblem} />
-      )}
+      {view === 'month' ? <MonthView month={month} /> : <UpcomingList />}
     </section>
   );
 }
@@ -119,8 +108,8 @@ function ViewLink({
   );
 }
 
-function UpcomingList({ onAuthProblem }: { onAuthProblem: () => void }) {
-  const result = useEvents('upcoming', listUpcomingEvents, onAuthProblem);
+function UpcomingList() {
+  const result = useEvents('upcoming', listUpcomingEvents);
 
   if (result === null) return <p className="status">Loading events…</p>;
   if (typeof result === 'string') {
@@ -164,16 +153,10 @@ function UpcomingList({ onAuthProblem }: { onAuthProblem: () => void }) {
   );
 }
 
-function MonthView({
-  month,
-  onAuthProblem,
-}: {
-  month: string;
-  onAuthProblem: () => void;
-}) {
+function MonthView({ month }: { month: string }) {
   const { first, last } = monthBounds(month);
   const load = useCallback(() => listEvents(first, last), [first, last]);
-  const result = useEvents(month, load, onAuthProblem);
+  const result = useEvents(month, load);
   const today = todayIso();
   const events = Array.isArray(result) ? result : [];
 

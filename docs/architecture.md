@@ -70,6 +70,13 @@ the Offline bar.
 - **Forced password change.** Administrator-created and reset accounts carry
   `must_change_password`; every normal route rejects them with `403` until the
   password is changed through the authenticated `/auth/password` endpoint.
+- **Session error codes.** Two stable codes (`backend/app/core/errors.py`) tell
+  the frontend about the session: `session_required` on the `401` for a missing
+  or expired session or an inactive account, and `password_change_required` on
+  the `403` above. A refused sign-in and "Insufficient permissions" carry no
+  code. The frontend decides on the code only: `request()` reports it once and
+  one rule (`frontend/src/sessionCheck.ts`) re-checks `/auth/me`, clearing the
+  user only if that check fails with `session_required`. Screens never decide.
 - **Trust boundary with the invoice service.** The browser never talks to the
   invoice service directly. The backend facade authenticates the cookie and
   forwards the username as `X-Reviewer` alongside the internal service token.

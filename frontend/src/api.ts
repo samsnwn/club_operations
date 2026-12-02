@@ -5,6 +5,19 @@ import { isUnreachable } from './reachability';
 
 export { isUnreachable };
 
+// The backend's session codes (backend/app/core/errors.py).
+const SESSION_PROBLEM_CODES = ['session_required', 'password_change_required'];
+
+const sessionProblemListeners = new Set<() => void>();
+
+/** Calls `listener` for every response that reports a session problem. */
+export function subscribeSessionProblems(listener: () => void) {
+  sessionProblemListeners.add(listener);
+  return () => {
+    sessionProblemListeners.delete(listener);
+  };
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
@@ -87,11 +100,15 @@ export async function request<T>(
   // Any answer except a bare gateway error proves the server is reachable.
   setOnline(!isUnreachable(response.status, text));
   if (!response.ok) {
+    const code = codeFromBody(text);
+    if (code !== undefined && SESSION_PROBLEM_CODES.includes(code)) {
+      sessionProblemListeners.forEach((listener) => listener());
+    }
     throw new ApiError(
       response.status,
       errorMessage(response.status, text),
       text,
-      codeFromBody(text),
+      code,
     );
   }
   if (response.status === 204) {

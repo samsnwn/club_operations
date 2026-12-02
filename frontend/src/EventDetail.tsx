@@ -37,11 +37,9 @@ type Loaded =
  */
 export function LoadEvent({
   eventId,
-  onAuthProblem,
   children,
 }: {
   eventId: string;
-  onAuthProblem: () => void;
   children: (event: Event) => ReactNode;
 }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -56,10 +54,6 @@ export function LoadEvent({
       },
       (caught: unknown) => {
         if (!current) return;
-        if (caught instanceof ApiError && caught.status === 401) {
-          onAuthProblem();
-          return;
-        }
         if (caught instanceof ApiError && caught.status === 404) {
           setLoaded({ id: eventId, missing: true });
           return;
@@ -74,7 +68,7 @@ export function LoadEvent({
     return () => {
       current = false;
     };
-  }, [eventId, valid, onAuthProblem]);
+  }, [eventId, valid]);
 
   if (!valid) return <EventNotFound />;
   if (!loaded || loaded.id !== eventId) {

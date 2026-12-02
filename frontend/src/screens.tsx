@@ -16,7 +16,6 @@ import { Dashboard } from './Dashboard.tsx';
 import { EventDetail, LoadEvent } from './EventDetail';
 import { EventForm } from './EventForm';
 import { EventsOverview } from './EventsOverview';
-import { InvoiceWorkspace } from './InvoiceWorkspace';
 import { Login } from './Login';
 import { useSession } from './session';
 import { StaffPanel } from './StaffPanel';
@@ -39,22 +38,15 @@ export function LoginScreen() {
 }
 
 export function DashboardScreen() {
-  const { user, onAuthProblem } = useSession();
+  const { user } = useSession();
   if (!user) return null;
-  return (
-    <Dashboard permissions={user.permissions} onAuthProblem={onAuthProblem} />
-  );
-}
-
-export function InvoicesScreen() {
-  const { onAuthProblem } = useSession();
-  return <InvoiceWorkspace onAuthProblem={onAuthProblem} />;
+  return <Dashboard permissions={user.permissions} />;
 }
 
 export function StaffScreen() {
-  const { user, onAuthProblem } = useSession();
+  const { user } = useSession();
   if (!user) return null;
-  return <StaffPanel currentUser={user} onAuthProblem={onAuthProblem} />;
+  return <StaffPanel currentUser={user} />;
 }
 
 const eventsRoute = getRouteApi('/_authenticated/events/');
@@ -62,20 +54,19 @@ const eventRoute = getRouteApi('/_authenticated/events/$eventId/');
 const editEventRoute = getRouteApi('/_authenticated/events/$eventId/edit');
 
 export function EventsScreen() {
-  const { user, onAuthProblem } = useSession();
+  const { user } = useSession();
   const { view, month } = eventsRoute.useSearch();
   return (
     <EventsOverview
       view={view}
       month={month}
       canEdit={can(user, 'events.edit')}
-      onAuthProblem={onAuthProblem}
     />
   );
 }
 
 export function EventScreen() {
-  const { user, onAuthProblem } = useSession();
+  const { user } = useSession();
   const { eventId } = eventRoute.useParams();
   const navigate = useNavigate();
   const passed = useLocation({ select: (location) => location.state.overlaps });
@@ -94,7 +85,7 @@ export function EventScreen() {
   }, [passed, eventId, navigate]);
 
   return (
-    <LoadEvent eventId={eventId} onAuthProblem={onAuthProblem}>
+    <LoadEvent eventId={eventId}>
       {(event) => (
         <EventDetail
           event={event}
@@ -106,19 +97,11 @@ export function EventScreen() {
   );
 }
 
-export function NewEventScreen() {
-  const { onAuthProblem } = useSession();
-  return <EventForm onAuthProblem={onAuthProblem} />;
-}
-
 export function EditEventScreen() {
-  const { onAuthProblem } = useSession();
   const { eventId } = editEventRoute.useParams();
   return (
-    <LoadEvent eventId={eventId} onAuthProblem={onAuthProblem}>
-      {(event) => (
-        <EventForm key={event.id} event={event} onAuthProblem={onAuthProblem} />
-      )}
+    <LoadEvent eventId={eventId}>
+      {(event) => <EventForm key={event.id} event={event} />}
     </LoadEvent>
   );
 }

@@ -1,7 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 
-import { ApiError } from './api';
 import {
   formatShortDate,
   formatTime,
@@ -76,11 +75,10 @@ function toFields(values: Values, keys: (keyof Values)[]): EventChanges {
 type Props = {
   /** The event being edited; a new event without it. */
   event?: Event;
-  onAuthProblem: () => void;
 };
 
 /** Create and edit form for one event. */
-export function EventForm({ event, onAuthProblem }: Props) {
+export function EventForm({ event }: Props) {
   const navigate = useNavigate();
   const initial = event ? toValues(event) : EMPTY;
   const [values, setValues] = useState<Values>(initial);
@@ -122,10 +120,6 @@ export function EventForm({ event, onAuthProblem }: Props) {
         state: { overlaps: saved.overlaps },
       });
     } catch (caught) {
-      if (caught instanceof ApiError && caught.status === 401) {
-        onAuthProblem();
-        return;
-      }
       setError(caught instanceof Error ? caught.message : 'Unable to save');
       setSaving(false);
     }
