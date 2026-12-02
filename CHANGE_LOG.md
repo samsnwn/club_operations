@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 ## [2026-12-02]
 
 ### Changed
+- One module table, one route-guard helper and no role checks for account
+  management (#37). The new import-free `frontend/src/modules.ts` (with a Node
+  check) holds each module's path, permission, tab label and box text for
+  `AppShell.tsx` and `Dashboard.tsx`; `requirePermission('<action>')` replaces
+  the six hand-written `beforeLoad` guards. The new owner-only action
+  `staff.manage_privileged` replaces the role checks in `user_routes.py` and
+  `StaffPanel.tsx`; who may manage which account, the statuses, the messages
+  and the order of the checks are unchanged, and the new
+  `backend/tests/test_privileged_accounts.py` covers them. Checked in a desktop
+  browser against a host backend with fake data; the hand checks on the Docker
+  dev stack are pending.
 - One session policy in the frontend (#35). The backend codes its three
   session 401s `session_required` and the forced-change 403
   `password_change_required` (statuses and messages unchanged; the sign-in 401
@@ -23,6 +34,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
   change, and a failed sign-out keeps the user signed in with an error instead
   of pretending it worked (#35). Checked in a desktop browser against a host
   backend; the hand checks on the Docker dev stack are pending.
+
+### Removed
+- The `/account` page and `AccountScreen` (#37). Nothing linked to it; the path
+  now shows the not-found page. `/account/password` stays.
 
 ## [2026-11-30]
 

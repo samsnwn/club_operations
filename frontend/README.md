@@ -67,8 +67,11 @@ system font.
   session state (user, sign-out and its error) shared with the routes through
   `src/session.ts`.
 - `src/routes/` — one file per route (TanStack Router file-based routing),
-  each with its own guard in `beforeLoad`; `__root.tsx` holds the not-found
-  page.
+  each naming the permission it needs, if any, in `beforeLoad`; `__root.tsx`
+  holds the not-found page.
+- `src/routes/-requirePermission.ts` — `requirePermission('<action>')`, the
+  `beforeLoad` guard those files share. The `-` prefix keeps it from becoming a
+  route.
 - `src/routeTree.gen.ts` — the route tree, generated from `src/routes/` by the
   TanStack Router Vite plugin. It is committed, never edited by hand, and
   excluded from Prettier and ESLint.
@@ -76,15 +79,17 @@ system font.
   context, not-found mode, type registration).
 - `src/redirect.ts` — `safeRedirect`, the dependency-free validator for the
   `?redirect=` value after sign-in.
+- `src/modules.ts` — dependency-free module table in display order (path,
+  permission, tab label, box title and description) behind the nav tabs and the
+  dashboard boxes, plus the Coming soon boxes.
 - `src/AppShell.tsx` — signed-in layout: forced password change, or the header,
   nav tabs and page header around the current screen.
 - `src/screens.tsx` — the route screens that need the session or route params
-  (login, dashboard, staff, events, account, password, not found); `/invoices`
+  (login, dashboard, staff, events, password, not found); `/invoices`
   and `/events/new` use `InvoiceWorkspace` and `EventForm` directly.
 - `src/Dashboard.tsx` — `/`: the module boxes and the Events box's next
   event.
-- `src/dashboard.ts` — dependency-free box list (by permission) and
-  next-event logic for the dashboard.
+- `src/dashboard.ts` — dependency-free next-event logic for the dashboard.
 - `src/EventsOverview.tsx` — `/events`: List / Month toggle, upcoming list and
   month grid.
 - `src/EventDetail.tsx` — event detail, the shared loader for `$eventId`
@@ -114,7 +119,6 @@ system font.
 | `/events/$eventId`  | `events.view`       | Event detail ("Event not found" for a missing or hidden id)    |
 | `/events/$eventId/edit` | `events.edit`   | Edit event                                                     |
 | `/staff`            | `staff.manage`      | Internal accounts                                              |
-| `/account`          | Signed in           | Your account (empty state)                                     |
 | `/account/password` | Signed in           | Change password; a successful change returns to `/`            |
 | any other path      | Anyone              | Not-found page with a link to `/`                              |
 
@@ -140,10 +144,11 @@ Adding a route: create a file under `src/routes/` (for example
 `src/routes/_authenticated/reports.tsx` for a page at `/reports`) exporting
 `Route = createFileRoute(...)`. Files in `_authenticated/` require a signed-in
 user and render inside the shell. To restrict a page to a named permission,
-give it a `beforeLoad` that throws `redirect({ to: '/', replace: true })`
-unless `can(context.user, '<action>')` passes (`can` and the `Permission`
-names live in `src/auth.ts`, mirroring `backend/app/auth/permissions.py`);
-`staticData` sets the page heading. `pnpm run dev` or `pnpm run build` regenerates
+give it `beforeLoad: requirePermission('<action>')` from
+`src/routes/-requirePermission.ts` (the `Permission` names live in
+`src/auth.ts`, mirroring `backend/app/auth/permissions.py`); `staticData` sets
+the page heading. A page with a tab and a dashboard box also needs an entry in
+`src/modules.ts`. `pnpm run dev` or `pnpm run build` regenerates
 `src/routeTree.gen.ts` (the plugin fills in the `createFileRoute` path); commit
 it with the route.
 
@@ -171,11 +176,19 @@ node --input-type=module -e "import { formatInvoiceDate as f, parseInvoiceDate a
 
 It prints `ok`.
 
-Check the dashboard boxes and next-event logic the same way (from
+Check the module table (tabs, boxes and Coming soon boxes) the same way (from
 `frontend/`):
 
 ```bash
-node --input-type=module -e "import * as d from './src/dashboard.ts'; const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error('FAIL', what, JSON.stringify(a)); process.exit(1); } }; const t = (p) => d.liveBoxesFor(p).map((b) => b.title); eq(t(['events.view', 'events.view_drafts', 'events.edit', 'invoices.review', 'staff.manage']), ['Events', 'Invoices', 'Staff accounts', 'Account'], 'owner'); eq(t(['events.view']), ['Events', 'Account'], 'staff'); eq(t([]), ['Account'], 'none'); const e = (id, status) => ({ id, status }); const r = d.nextEvent([e(1, 'cancelled'), e(2, 'confirmed'), e(3, 'draft'), e(4, 'cancelled')]); eq([r.next && r.next.id, r.count], [2, 2], 'skip cancelled'); eq(d.nextEvent([]), { next: null, count: 0 }, 'empty'); eq(d.nextEvent([e(1, 'cancelled')]), { next: null, count: 0 }, 'all cancelled'); eq(d.COMING_SOON_BOXES.map((b) => b.title), ['Promoter submissions', 'Shifts', 'Stock', 'Documents'], 'coming soon'); console.log('ok');"
+node --input-type=module -e "import { COMING_SOON_BOXES, modulesFor } from './src/modules.ts'; const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error('FAIL', what, JSON.stringify(a)); process.exit(1); } }; const tabs = (p) => modulesFor(p).map((m) => m.tabLabel); const boxes = (p) => modulesFor(p).map((m) => m.boxTitle); const admin = ['events.edit', 'events.view', 'events.view_drafts', 'invoices.review', 'staff.manage']; const owner = [...admin, 'staff.manage_privileged']; for (const [p, who] of [[owner, 'owner'], [admin, 'admin']]) { eq(tabs(p), ['Events', 'Invoices', 'Staff', 'Password'], who + ' tabs'); eq(boxes(p), ['Events', 'Invoices', 'Staff accounts', 'Account'], who + ' boxes'); } eq(modulesFor(owner).map((m) => m.path), ['/events', '/invoices', '/staff', '/account/password'], 'owner paths'); eq(tabs(['events.view']), ['Events', 'Password'], 'staff tabs'); eq(boxes(['events.view']), ['Events', 'Account'], 'staff boxes'); eq(tabs([]), ['Password'], 'no tabs'); eq(boxes([]), ['Account'], 'no boxes'); eq(COMING_SOON_BOXES.map((b) => b.title), ['Promoter submissions', 'Shifts', 'Stock', 'Documents'], 'coming soon'); console.log('ok');"
+```
+
+It prints `ok`.
+
+Check the dashboard's next-event logic the same way (from `frontend/`):
+
+```bash
+node --input-type=module -e "import * as d from './src/dashboard.ts'; const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error('FAIL', what, JSON.stringify(a)); process.exit(1); } }; const e = (id, status) => ({ id, status }); const r = d.nextEvent([e(1, 'cancelled'), e(2, 'confirmed'), e(3, 'draft'), e(4, 'cancelled')]); eq([r.next && r.next.id, r.count], [2, 2], 'skip cancelled'); eq(d.nextEvent([]), { next: null, count: 0 }, 'empty'); eq(d.nextEvent([e(1, 'cancelled')]), { next: null, count: 0 }, 'all cancelled'); console.log('ok');"
 ```
 
 It prints `ok`.
