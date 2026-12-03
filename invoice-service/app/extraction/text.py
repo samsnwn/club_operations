@@ -72,7 +72,9 @@ def scanned_pdf_text(content: bytes) -> str:
     texts = []
     for page in pages:
         if monotonic() > deadline:
-            log.warning("Scanned PDF over its OCR time budget: stopped at page %d", page)
+            log.warning(
+                "Scanned PDF over its OCR time budget: stopped at page %d", page
+            )
             break
         image = _render_page(content, page)
         text = "" if image is None else ocr_text(image)
