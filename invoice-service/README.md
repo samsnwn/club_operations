@@ -23,7 +23,7 @@ digest email instead of daily silence-breaking ones.
 | Invoice folder (Google Drive) ingestion | **Working** — read-only service account; PDF/JPEG/PNG/WebP directly in the folder; known files skipped by MD5 before download; files stay in place. Not yet verified against a real Drive folder |
 | Local inbox (`data/inbox/`, development) | **Working** — settle detection, size/page limits, content-hash dedupe; used when Drive is not configured |
 | Email ingestion | **Not planned for Phase 0.5** |
-| Text/OCR extraction + field suggestions | **Working** — PDF text layer, UTF-8 text, local Tesseract; generic regex fields; `needs_attention` when a required field is not suggested |
+| Text/OCR extraction + field suggestions | **Working** — PDF text layer, UTF-8 text, local Tesseract (scanned PDFs are rendered page by page with Poppler first); generic regex fields; `needs_attention` when a required field is not suggested |
 | Review queue (list/detail/confirm/reject, attribution) | **Working** |
 | Scheduled catch-up run | **Not started** — nothing periodic runs; import is triggered manually |
 | Digest email | **Builder working** — not scheduled or triggered automatically |

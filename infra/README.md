@@ -55,7 +55,7 @@ publish `:8081` at all.
 | `proxy` | image `caddy:2.11.9`, config `infra/Caddyfile` (`tls internal`) | `:443` (HTTPS), `:80` (redirects to HTTPS) | `Caddyfile` (read-only) | `caddy-data:/data` (local CA + certificates), `caddy-config:/config` |
 | `backend` | `backend/Dockerfile` — uv-based, `alembic upgrade head` runs at start; uvicorn `--proxy-headers --forwarded-allow-ips='*'` | `127.0.0.1:8080` | `app/`, `tests/`, `alembic/`, `pyproject.toml`, `uv.lock` | `db-data:/data` (SQLite) |
 | `frontend` | `frontend/Dockerfile` — node:22 + pinned `pnpm@9.12.0` (corepack activate) | `127.0.0.1:5173` | `src/`, `public/`, `index.html`, configs | `frontend-vite-cache` (Vite pre-bundle cache) |
-| `invoice-service` | `invoice-service/Dockerfile` — uv-based + Tesseract, `alembic upgrade head` runs at start | `127.0.0.1:8081` (development only) | `app/`, `tests/`, `alembic/`, `pyproject.toml`, `uv.lock` | `invoice-data:/app/data` (SQLite + originals); `data/inbox` bind for the demo |
+| `invoice-service` | `invoice-service/Dockerfile` — uv-based + Tesseract + Poppler, `alembic upgrade head` runs at start | `127.0.0.1:8081` (development only) | `app/`, `tests/`, `alembic/`, `pyproject.toml`, `uv.lock` | `invoice-data:/app/data` (SQLite + originals); `data/inbox` bind for the demo |
 
 Wiring: phones and other LAN devices reach the stack only through Caddy on
 `:443` (`https://localhost`, `https://<PUBLIC_HOST>`); plain HTTP on `:80`

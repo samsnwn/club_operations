@@ -31,6 +31,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
   wrappers are gone, and the startup check keys on `session_required`.
 
 ### Fixed
+- Scanned PDFs (no text layer) now get suggestions. Their bytes went straight to
+  Tesseract, which does not read PDFs, so every field stayed empty. Each page is
+  now rendered with Poppler's `pdftoppm` (new in the invoice-service image, so
+  rebuild it) and OCRed; a page that yields no text is logged and left out.
+  Checked with real Poppler and Tesseract on a fake two-page scan, in a
+  throwaway container; a pass on the rebuilt dev stack is pending.
+- Net and tax amounts ("Nettobetrag", "Netto-Betrag", "Steuerbetrag") are no
+  longer suggested as gross, and the spellings "Rechnungsnummer",
+  "Rechnungs-Nr.", "Rechnungsnr." and "Rechnung Nr." suggest an invoice number,
+  which must contain a digit in the German pattern. Invoices already imported
+  keep their old suggestions.
+- VAT amounts ("MwSt.- Betrag", "MwSt.-Betrag", "USt-Betrag") are no longer
+  suggested as gross, and a scanned PDF stops reading pages after 3 minutes of
+  OCR (`SCAN_BUDGET_SECONDS`), so one long scan cannot hold the import for
+  hours; the pages it did read still give suggestions.
 - An expired session on Change password now leads to sign-in, a network failure
   during the re-check no longer signs the user out, the event form leaves
   "Saving" on every failure, the events screens react to a required password

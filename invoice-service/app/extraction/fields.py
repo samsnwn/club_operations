@@ -14,15 +14,28 @@ _ISO_DATE = r"\d{4}-\d{2}-\d{2}"
 # At most 10 integer digits (`9999.999.999,99`), so a suggestion always fits
 # `Numeric(12,2)` and the confirm schema; longer OCR noise suggests nothing.
 _AMOUNT = r"€?\s*(\d{1,4}(?:[.]\d{3}){0,2},\d{2})"
+# "Betrag" right after a net or tax word ("Nettobetrag", "MwSt.- Betrag") is
+# not the gross. Lookbehinds must be fixed-width, hence one per separator length.
+_NOT_NET_OR_TAX = "".join(
+    f"(?<!{word}{separator})"
+    for word in ("netto", "steuer", "mwst", "ust")
+    for separator in ("", "[.\\- ]", "[.\\- ]{2}", "[.\\- ]{3}")
+)
 
 # Common German/English club-invoice patterns; the first match per field wins.
 _PATTERNS: Final = (
-    ("invoice_number", r"Rechnung(?:s-)?(?:nummer|Nr\.?)[:\s]*([A-Za-z0-9/\-]{2,24})"),
+    (
+        "invoice_number",
+        # A digit is required, so a following column heading is not a number.
+        r"Rechnungs?[\s-]?(?:nummer|Nr\.?)[:\s]*"
+        r"(?=[A-Za-z/\-]{0,23}\d)([A-Za-z0-9/\-]{2,24})",
+    ),
     ("invoice_number", r"Invoice(?: number| no\.?)[:\s]*([A-Za-z0-9/\-]{2,24})"),
     ("invoice_date", rf"Rechnungsdatum[:\s]*({_DATE}|{_ISO_DATE})"),
     ("due_date", rf"F(?:ä|ae|a)llig(?:keitsdatum)?[:\s]*({_DATE}|{_ISO_DATE})"),
     ("due_date", rf"Due(?: date)?[:\s]*({_DATE}|{_ISO_DATE})"),
-    ("gross", rf"Betrag[:\s]*{_AMOUNT}"),
+    # Any amount label ("Rechnungsbetrag") except the net and tax ones.
+    ("gross", rf"{_NOT_NET_OR_TAX}Betrag[:\s]*{_AMOUNT}"),
     ("gross", rf"Gesamt(?:betrag)?[:\s]*{_AMOUNT}"),
     ("gross", rf"Total(?: amount)?[:\s]*{_AMOUNT}"),
     ("net", rf"Netto(?:betrag)?[:\s]*{_AMOUNT}"),

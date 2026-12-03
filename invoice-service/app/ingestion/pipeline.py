@@ -29,7 +29,7 @@ def _document_text(content: bytes, max_pdf_pages: int) -> str:
     failed OCR simply yields no suggestions."""
     if content.startswith(b"%PDF"):
         text = text_extractor.pdf_text(content, max_pages=max_pdf_pages)
-        return text if text.strip() else text_extractor.ocr_text(content)
+        return text if text.strip() else text_extractor.scanned_pdf_text(content)
     try:
         return content.decode("utf-8")
     except UnicodeDecodeError:

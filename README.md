@@ -28,8 +28,8 @@ the invoice service, which is internal-only.
 - Docker with Compose (recommended path), or for running on the host:
 - Node 22 and pnpm 9 (`corepack enable`)
 - Python 3.12+ and [uv](https://docs.astral.sh/uv/)
-- Tesseract (only for OCR of scanned invoices on the host; the Docker image
-  includes it)
+- Tesseract and Poppler (only for OCR of scanned invoices on the host; the
+  Docker image includes both)
 
 ## Quick start (Docker)
 
