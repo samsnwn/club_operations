@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project currently has no runtime releases, so entries are dated by change.
 
+## [2026-12-03]
+
+### Changed
+- Each invoice review has its own URL, `/invoices/$invoiceId` (guarded by
+  `requirePermission('invoices.review')` like the queue at `/invoices`), so a
+  review survives a reload and back/forward and can be linked. Queue cards are
+  links; Back to queue, confirm and reject return to `/invoices`. Same
+  `InvoiceWorkspace` component, same API calls. Hand checks on the dev stack
+  are pending.
+
 ## [2026-12-02]
 
 ### Changed

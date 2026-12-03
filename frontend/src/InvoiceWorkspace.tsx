@@ -1,3 +1,4 @@
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useState } from 'react';
 
 import { parseAmount } from './amounts';
@@ -54,12 +55,16 @@ function missingSummary(missing: string[]) {
   return `Missing: ${missing.map((field) => fieldLabels[field] ?? field).join(', ')}`;
 }
 
-export function InvoiceWorkspace() {
+/** The review queue at /invoices, or one invoice's review at /invoices/<id>. */
+export function InvoiceWorkspace({ invoiceId }: { invoiceId?: string }) {
+  const navigate = useNavigate();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [selected, setSelected] = useState<InvoiceDetail | null>(null);
   const [values, setValues] = useState<ReviewValues>({});
   const [invalidDates, setInvalidDates] = useState<Set<string>>(new Set());
-  const [message, setMessage] = useState('Loading review queue…');
+  const [message, setMessage] = useState(
+    invoiceId ? `Loading invoice #${invoiceId}…` : 'Loading review queue…',
+  );
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
 
@@ -79,34 +84,41 @@ export function InvoiceWorkspace() {
     }
   }, [fail]);
 
+  const loadInvoice = useCallback(
+    async (id: string) => {
+      setBusy(true);
+      try {
+        const detail = await request<InvoiceDetail>(
+          `/invoices/${encodeURIComponent(id)}`,
+        );
+        const nextValues: ReviewValues = {};
+        for (const [field] of reviewFields) {
+          const value = detail.suggestions[field];
+          if (value === undefined) nextValues[field] = '';
+          else if (dateFields.has(field))
+            nextValues[field] = formatInvoiceDate(String(value)) ?? '';
+          else nextValues[field] = String(value);
+        }
+        setSelected(detail);
+        setValues(nextValues);
+        setInvalidDates(new Set());
+        setMessage(`Reviewing invoice #${detail.id}`);
+      } catch (error) {
+        fail(error, 'Unable to load invoice');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [fail],
+  );
+
   useEffect(() => {
     // Same refresh as every later one, deferred a tick so the mount fetch is
     // an async continuation rather than a synchronous effect body call.
-    void Promise.resolve().then(loadQueue);
-  }, [loadQueue]);
-
-  const selectInvoice = async (id: number) => {
-    setBusy(true);
-    try {
-      const detail = await request<InvoiceDetail>(`/invoices/${id}`);
-      const nextValues: ReviewValues = {};
-      for (const [field] of reviewFields) {
-        const value = detail.suggestions[field];
-        if (value === undefined) nextValues[field] = '';
-        else if (dateFields.has(field))
-          nextValues[field] = formatInvoiceDate(String(value)) ?? '';
-        else nextValues[field] = String(value);
-      }
-      setSelected(detail);
-      setValues(nextValues);
-      setInvalidDates(new Set());
-      setMessage(`Reviewing invoice #${id}`);
-    } catch (error) {
-      fail(error, 'Unable to load invoice');
-    } finally {
-      setBusy(false);
-    }
-  };
+    void Promise.resolve().then(() =>
+      invoiceId ? loadInvoice(invoiceId) : loadQueue(),
+    );
+  }, [invoiceId, loadInvoice, loadQueue]);
 
   const updateValue = (field: string, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -163,8 +175,7 @@ export function InvoiceWorkspace() {
       } else {
         await request(`/invoices/${selected.id}/reject`, { method: 'POST' });
       }
-      setSelected(null);
-      await loadQueue();
+      await navigate({ to: '/invoices' });
     } catch (error) {
       fail(error, 'Unable to save review');
     } finally {
@@ -212,17 +223,23 @@ export function InvoiceWorkspace() {
         <p className="status" role="status">
           {message}
         </p>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => void importInvoices()}
-          disabled={busy}
-          aria-busy={importing}
-        >
-          {importing ? 'Importing…' : 'Import invoices'}
-        </button>
+        {!invoiceId && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => void importInvoices()}
+            disabled={busy}
+            aria-busy={importing}
+          >
+            {importing ? 'Importing…' : 'Import invoices'}
+          </button>
+        )}
       </div>
-      {selected ? (
+      {invoiceId && !selected ? (
+        <Link to="/invoices" className="btn btn-ghost">
+          ← Back to queue
+        </Link>
+      ) : selected ? (
         <section className="card review-panel" aria-label="Review invoice">
           <div className="panel-header">
             <div>
@@ -232,13 +249,9 @@ export function InvoiceWorkspace() {
               </p>
               <h2>Check and confirm the extracted values</h2>
             </div>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => setSelected(null)}
-            >
+            <Link to="/invoices" className="btn btn-ghost">
               ← Back to queue
-            </button>
+            </Link>
           </div>
           <div className="review-grid">
             {reviewFields.map(([field, label]) => (
@@ -321,10 +334,10 @@ export function InvoiceWorkspace() {
                 className="card card-interactive invoice-card"
                 key={invoice.id}
               >
-                <button
-                  type="button"
+                <Link
+                  to="/invoices/$invoiceId"
+                  params={{ invoiceId: String(invoice.id) }}
                   className="invoice-select"
-                  onClick={() => void selectInvoice(invoice.id)}
                 >
                   <span className="invoice-summary">
                     <span className="eyebrow">
@@ -342,7 +355,7 @@ export function InvoiceWorkspace() {
                   <span className={`badge ${statusTone(invoice.status)}`}>
                     {invoice.status.replace('_', ' ')}
                   </span>
-                </button>
+                </Link>
                 <button
                   type="button"
                   className="btn btn-danger btn-sm"

@@ -27,8 +27,10 @@ _PATTERNS: Final = (
     (
         "invoice_number",
         # A digit is required, so a following column heading is not a number.
-        r"Rechnungs?[\s-]?(?:nummer|Nr\.?)[:\s]*"
-        r"(?=[A-Za-z/\-]{0,23}\d)([A-Za-z0-9/\-]{2,24})",
+        (
+            r"Rechnungs?[\s-]?(?:nummer|Nr\.?)[:\s]*"
+            r"(?=[A-Za-z/\-]{0,23}\d)([A-Za-z0-9/\-]{2,24})"
+        ),
     ),
     ("invoice_number", r"Invoice(?: number| no\.?)[:\s]*([A-Za-z0-9/\-]{2,24})"),
     ("invoice_date", rf"Rechnungsdatum[:\s]*({_DATE}|{_ISO_DATE})"),

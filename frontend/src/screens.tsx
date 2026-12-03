@@ -16,6 +16,7 @@ import { Dashboard } from './Dashboard.tsx';
 import { EventDetail, LoadEvent } from './EventDetail';
 import { EventForm } from './EventForm';
 import { EventsOverview } from './EventsOverview';
+import { InvoiceWorkspace } from './InvoiceWorkspace';
 import { Login } from './Login';
 import { useSession } from './session';
 import { StaffPanel } from './StaffPanel';
@@ -52,6 +53,7 @@ export function StaffScreen() {
 const eventsRoute = getRouteApi('/_authenticated/events/');
 const eventRoute = getRouteApi('/_authenticated/events/$eventId/');
 const editEventRoute = getRouteApi('/_authenticated/events/$eventId/edit');
+const invoiceRoute = getRouteApi('/_authenticated/invoices/$invoiceId/');
 
 export function EventsScreen() {
   const { user } = useSession();
@@ -104,6 +106,11 @@ export function EditEventScreen() {
       {(event) => <EventForm key={event.id} event={event} />}
     </LoadEvent>
   );
+}
+
+export function InvoiceScreen() {
+  const { invoiceId } = invoiceRoute.useParams();
+  return <InvoiceWorkspace invoiceId={invoiceId} />;
 }
 
 export function PasswordScreen() {
